@@ -34,7 +34,7 @@ pwsh opennodes/portable/build.ps1 -Source <a clean checkout> -Out <folder> -Targ
 | `nvidia` | 3.13 | CUDA 13.0, `download.pytorch.org/whl/cu130` | `windows_nvidia_base_files` |
 | `nvidia_cu126` | 3.12 | CUDA 12.6, for older NVIDIA cards and drivers | `windows_nvidia_base_files` |
 | `nvidia_arm64` | 3.14, arm64 | NVIDIA's nightly for Windows on Arm, `pypi.nvidia.com/nvtorch_oot_nightly` | `windows_nvidia_base_files` |
-| `amd` | 3.12 | ROCm 10, AMD's multi-architecture packages from `stable.repo.amd.com/rocm/whl-next` | `windows_amd_base_files` |
+| `amd` | 3.12 | ROCm 7.2.1, AMD's Windows packages from `repo.radeon.com/rocm/windows/rocm-rel-7.2.1`, as ComfyUI's portable ships them | `windows_amd_base_files` |
 | `intel` | 3.13 | XPU, `download.pytorch.org/whl/xpu` | `windows_intel_base_files` |
 
 `-Python` overrides the target's Python version. `-DropTemplateMedia` leaves the template media packages out, as ComfyUI's portable does; the first update puts them back. The release workflow drops them by default: with them the nvidia archive is 2.12 GiB, over GitHub's 2 GiB limit for a release file. `-Archive` writes `OpenNodesUI_windows_portable_<target>.7z` with 7-Zip, and `-Test` starts the build once on the CPU and, when the copy has a `.git` folder, runs the updater.

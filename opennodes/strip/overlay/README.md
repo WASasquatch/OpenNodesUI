@@ -195,7 +195,7 @@ Checkpoints or separate diffusion models, VAEs, text encoders, LoRAs, ControlNet
 | `OpenNodesUI_windows_portable_nvidia.7z` | NVIDIA, CUDA 13.0 |
 | `OpenNodesUI_windows_portable_nvidia_cu126.7z` | Older NVIDIA cards and drivers, CUDA 12.6 |
 | `OpenNodesUI_windows_portable_nvidia_arm64.7z` | NVIDIA on Windows on Arm |
-| `OpenNodesUI_windows_portable_amd.7z` | AMD, ROCm |
+| `OpenNodesUI_windows_portable_amd.7z` | AMD Radeon RX 7000 and RX 9000, Ryzen AI 300 and Ryzen AI Max, ROCm 7.2 |
 | `OpenNodesUI_windows_portable_intel.7z` | Intel Arc and Core Ultra, XPU |
 
 `update\update_opennodesui.bat` updates OpenNodes UI and Open Manager; its first run also adds the template previews, which the download leaves out to stay small.

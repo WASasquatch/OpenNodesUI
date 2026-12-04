@@ -30,8 +30,8 @@ $Targets = @{
     }
     "amd"          = @{
         Gpu = "amd"; Python = "3.12.10"; Arch = "amd64"
-        Torch = @("--index-url", "https://stable.repo.amd.com/rocm/whl-next/", "torch[device-all]==2.13.0+rocm10.0.0",
-                  "torchvision[device-all]==0.28.0+rocm10.0.0", "torchaudio==2.11.0.2+rocm10.0.0")
+        Torch = @("--find-links", "https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/",
+                  "torch==2.9.1+rocm7.2.1", "torchvision==0.24.1+rocm7.2.1", "torchaudio==2.9.1+rocm7.2.1")
         Check = "getattr(torch.version, 'hip', None) is not None"
     }
     "intel"        = @{

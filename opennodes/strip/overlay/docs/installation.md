@@ -229,7 +229,7 @@ Download the archive for your GPU from
 | `OpenNodesUI_windows_portable_nvidia.7z` | NVIDIA, CUDA 13.0 |
 | `OpenNodesUI_windows_portable_nvidia_cu126.7z` | Older NVIDIA cards and drivers, CUDA 12.6 |
 | `OpenNodesUI_windows_portable_nvidia_arm64.7z` | NVIDIA on Windows on Arm |
-| `OpenNodesUI_windows_portable_amd.7z` | AMD, ROCm |
+| `OpenNodesUI_windows_portable_amd.7z` | AMD Radeon RX 7000 and RX 9000, Ryzen AI 300 and Ryzen AI Max, ROCm 7.2 |
 | `OpenNodesUI_windows_portable_intel.7z` | Intel Arc and Core Ultra, XPU |
 
 Extract it with [7-Zip](https://7-zip.org) and run its `run_<gpu>_gpu.bat`. For smaller
