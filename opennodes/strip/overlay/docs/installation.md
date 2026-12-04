@@ -222,7 +222,7 @@ PyTorch, OpenNodes UI and Open Manager are inside it. Any of them will also run 
 CPU alone.
 
 Download the archive for your GPU from
-[Releases](https://github.com/WASasquatch/OpenNodesUI/releases):
+the [latest release](https://github.com/WASasquatch/OpenNodesUI/releases/latest):
 
 | Archive | For |
 |---|---|

@@ -10,13 +10,13 @@
 **ComfyUI's inference engine and node editor on your own machine, with nothing to sign in to and nothing to pay for.**<br>
 No commercial nodes · no partner nodes · no login · no telemetry · Open Manager built in
 
-![OpenNodes UI](https://img.shields.io/badge/OpenNodes-UI-lightgrey) ![ComfyUI](https://img.shields.io/badge/ComfyUI-Fork-lightgrey) ![Licence](https://img.shields.io/badge/Licence-GPL--3.0-lightgrey) ![Status](https://img.shields.io/badge/Status-In_development-lightgrey) [![Discord](https://img.shields.io/badge/Discord-Open_Nodes-lightgrey?logo=discord&logoColor=white)](https://discord.gg/y7FRDaNNun)
+![OpenNodes UI](https://img.shields.io/badge/OpenNodes-UI-lightgrey) ![ComfyUI](https://img.shields.io/badge/ComfyUI-Fork-lightgrey) ![Licence](https://img.shields.io/badge/Licence-GPL--3.0-lightgrey) [![Download](https://img.shields.io/badge/Download-Windows_portable-lightgrey)](https://github.com/WASasquatch/OpenNodesUI/releases/latest) [![Discord](https://img.shields.io/badge/Discord-Open_Nodes-lightgrey?logo=discord&logoColor=white)](https://discord.gg/y7FRDaNNun)
 
 ### Join [Open Nodes on Discord](https://discord.gg/y7FRDaNNun) for help, release news and node development.
 
 **[What you get](#what-you-get)** · **[What is left out](#what-is-left-out)** · **[Beside ComfyUI](#beside-comfyui)** · **[Models](#models-it-runs)** · **[Run it](#run-it)** · **[Notice](NOTICE.md)**
 
-<sub>**In development. There is no release yet.**</sub>
+<sub>**[Download the Windows portable](https://github.com/WASasquatch/OpenNodesUI/releases/latest)** or [run it from source](#run-it).</sub>
 
 </div>
 
@@ -188,7 +188,7 @@ Checkpoints or separate diffusion models, VAEs, text encoders, LoRAs, ControlNet
 
 </div>
 
-**Windows portable.** Download the archive for your GPU from [Releases](https://github.com/WASasquatch/OpenNodesUI/releases), extract it with [7-Zip](https://7-zip.org) and run its `run_<gpu>_gpu.bat`. Python, PyTorch, OpenNodes UI and Open Manager are inside it.
+**Windows portable.** Download the archive for your GPU from the [latest release](https://github.com/WASasquatch/OpenNodesUI/releases/latest), extract it with [7-Zip](https://7-zip.org) and run its `run_<gpu>_gpu.bat`. Python, PyTorch, OpenNodes UI and Open Manager are inside it.
 
 | Archive | For |
 |---|---|
