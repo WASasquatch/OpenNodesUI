@@ -1,4 +1,5 @@
 name: "Sync with ComfyUI"
+run-name: "Sync with ComfyUI ${{ inputs.ref || 'upstream/master' }}"
 
 on:
   schedule:

@@ -1,4 +1,5 @@
 name: "Release Windows Portables"
+run-name: "Portables ${{ inputs.git_tag }}"
 
 on:
   workflow_dispatch:
