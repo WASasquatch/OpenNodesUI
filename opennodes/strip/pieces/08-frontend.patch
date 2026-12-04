@@ -1,0 +1,894 @@
+diff --git a/comfy/cli_args.py b/comfy/cli_args.py
+--- a/comfy/cli_args.py
++++ b/comfy/cli_args.py
+@@ -224,23 +224,6 @@
+ parser.add_argument("--log-stdout", action="store_true", help="Send normal process output to stdout instead of stderr (default).")
+ 
+ 
+-# The default built-in provider hosted under web/
+-DEFAULT_VERSION_STRING = "comfyanonymous/ComfyUI@latest"
+-
+-parser.add_argument(
+-    "--front-end-version",
+-    type=str,
+-    default=DEFAULT_VERSION_STRING,
+-    help="""
+-    Specifies the version of the frontend to be used. This command needs internet connectivity to query and
+-    download available frontend implementations from GitHub releases.
+-
+-    The version string should be in the format of:
+-    [repoOwner]/[repoName]@[version]
+-    where version is one of: "latest" or a valid version number (e.g. "1.0.0")
+-    """,
+-)
+-
+ def is_valid_directory(path: str) -> str:
+     """Validate if the given path is a directory, and check permissions."""
+     if not os.path.exists(path):
+@@ -255,7 +238,7 @@
+     "--front-end-root",
+     type=is_valid_directory,
+     default=None,
+-    help="The local filesystem path to the directory where the frontend is located. Overrides --front-end-version.",
++    help="The local filesystem path to the directory where the frontend is located. Overrides the frontend in opennodes/web.",
+ )
+ 
+ parser.add_argument("--user-directory", type=is_valid_directory, default=None, help="Set the ComfyUI user directory with an absolute path. Overrides --base-directory.")
+diff --git a/server.py b/server.py
+--- a/server.py
++++ b/server.py
+@@ -292,7 +292,7 @@
+         self.sockets = dict()
+         self.sockets_metadata = dict()
+         self.web_root = (
+-            FrontendManager.init_frontend(args.front_end_version)
++            FrontendManager.init_frontend()
+             if args.front_end_root is None
+             else args.front_end_root
+         )
+diff --git a/app/frontend_management.py b/app/frontend_management.py
+--- a/app/frontend_management.py
++++ b/app/frontend_management.py
+@@ -1,32 +1,20 @@
+-import argparse
+ import logging
+-import os
+ import re
+ import sys
+-import tempfile
+-import zipfile
+ import importlib
+-from dataclasses import dataclass
+-from functools import cached_property
+ from pathlib import Path
+-from typing import Dict, Iterator, TypedDict, Optional
++from typing import Dict, Optional
+ from aiohttp import web
+-from importlib.metadata import PackageNotFoundError, version
+-
+-import requests
+-from typing_extensions import NotRequired
++from importlib.metadata import version
+ 
+ from utils.install_util import get_missing_requirements_message, get_required_packages_versions
+ 
+-from comfy.cli_args import DEFAULT_VERSION_STRING
+ import app.logger
+ 
+ 
+ def frontend_install_warning_message():
+     return f"""
+ {get_missing_requirements_message()}
+-
+-The ComfyUI frontend is shipped in a pip package so it needs to be updated separately from the ComfyUI code.
+ """.strip()
+ 
+ def parse_version(version: str) -> tuple[int, int, int]:
+@@ -96,126 +84,8 @@
+         )
+ 
+ 
+-REQUEST_TIMEOUT = 10  # seconds
+-
+-
+-class Asset(TypedDict):
+-    url: str
+-
+-
+-class Release(TypedDict):
+-    id: int
+-    tag_name: str
+-    name: str
+-    prerelease: bool
+-    created_at: str
+-    published_at: str
+-    body: str
+-    assets: NotRequired[list[Asset]]
+-
+-
+-@dataclass
+-class FrontEndProvider:
+-    owner: str
+-    repo: str
+-
+-    @property
+-    def folder_name(self) -> str:
+-        return f"{self.owner}_{self.repo}"
+-
+-    @property
+-    def release_url(self) -> str:
+-        return f"https://api.github.com/repos/{self.owner}/{self.repo}/releases"
+-
+-    def iter_releases(self) -> Iterator[Release]:
+-        """Yield releases newest first, fetching the next page only when the caller needs it."""
+-        api_url = self.release_url
+-        while api_url:
+-            response = requests.get(api_url, timeout=REQUEST_TIMEOUT)
+-            response.raise_for_status()  # Raises an HTTPError if the response was an error
+-            yield from response.json()
+-            # GitHub uses the Link header to provide pagination links. Check if it exists and update api_url accordingly.
+-            if "next" in response.links:
+-                api_url = response.links["next"]["url"]
+-            else:
+-                api_url = None
+-
+-    @cached_property
+-    def all_releases(self) -> list[Release]:
+-        return list(self.iter_releases())
+-
+-    @cached_property
+-    def latest_release(self) -> Release:
+-        latest_release_url = f"{self.release_url}/latest"
+-        response = requests.get(latest_release_url, timeout=REQUEST_TIMEOUT)
+-        response.raise_for_status()  # Raises an HTTPError if the response was an error
+-        return response.json()
+-
+-    @cached_property
+-    def latest_prerelease(self) -> Release:
+-        """Get the latest pre-release version - even if it's older than the latest release"""
+-        # GitHub returns releases in reverse chronological order, so the first pre-release is the
+-        # latest. Stop there instead of paging through every release: each page is one request
+-        # against the 60/hour unauthenticated GitHub API limit.
+-        # Reuse the full list if a caller already fetched it (cached_property stores it on the instance).
+-        releases = self.__dict__.get("all_releases")
+-        if releases is None:
+-            releases = self.iter_releases()
+-        release = next((release for release in releases if release["prerelease"]), None)
+-
+-        if release is None:
+-            raise ValueError("No pre-releases found")
+-
+-        return release
+-
+-    def get_release(self, version: str) -> Release:
+-        if version == "latest":
+-            return self.latest_release
+-        elif version == "prerelease":
+-            return self.latest_prerelease
+-        else:
+-            tags = [version] if version.startswith("v") else [f"v{version}", version]
+-            for tag in tags:
+-                response = requests.get(f"{self.release_url}/tags/{tag}", timeout=REQUEST_TIMEOUT)
+-                if response.status_code == 404:
+-                    continue
+-                response.raise_for_status()
+-                return response.json()
+-            raise ValueError(f"Version {version} not found in {self.owner}/{self.repo} releases")
+-
+-
+-def download_release_asset_zip(release: Release, destination_path: str) -> None:
+-    """Download dist.zip from github release."""
+-    asset_url = None
+-    for asset in release.get("assets", []):
+-        if asset["name"] == "dist.zip":
+-            asset_url = asset["url"]
+-            break
+-
+-    if not asset_url:
+-        raise ValueError("dist.zip not found in the release assets")
+-
+-    # Use a temporary file to download the zip content
+-    with tempfile.TemporaryFile() as tmp_file:
+-        headers = {"Accept": "application/octet-stream"}
+-        response = requests.get(
+-            asset_url, headers=headers, allow_redirects=True, timeout=REQUEST_TIMEOUT
+-        )
+-        response.raise_for_status()  # Ensure we got a successful response
+-
+-        # Write the content to the temporary file
+-        tmp_file.write(response.content)
+-
+-        # Go back to the beginning of the temporary file
+-        tmp_file.seek(0)
+-
+-        # Extract the zip file content to the destination path
+-        with zipfile.ZipFile(tmp_file, "r") as zip_ref:
+-            zip_ref.extractall(destination_path)
+-
+-
+ class FrontendManager:
+-    CUSTOM_FRONTENDS_ROOT = str(Path(__file__).parents[1] / "web_custom_versions")
++    BUNDLED_FRONTEND = Path(__file__).parents[1] / "opennodes" / "web"
+ 
+     @classmethod
+     def get_required_frontend_version(cls) -> str:
+@@ -226,14 +96,14 @@
+     def get_installed_templates_version(cls) -> str:
+         """Get the currently installed workflow templates package version."""
+         try:
+-            templates_version_str = version("comfyui-workflow-templates")
++            templates_version_str = version("comfyui-workflow-templates-core")
+             return templates_version_str
+         except Exception:
+             return None
+ 
+     @classmethod
+     def get_required_templates_version(cls) -> str:
+-        return get_required_packages_versions().get("comfyui-workflow-templates", None)
++        return get_required_packages_versions().get("comfyui-workflow-templates-core", None)
+ 
+     @classmethod
+     def get_comfy_package_versions(cls):
+@@ -241,63 +111,27 @@
+         return get_comfy_package_versions()
+ 
+     @classmethod
+-    def _package_frontend_path(cls) -> Optional[str]:
+-        """The frontend bundled in comfyui-frontend-package, or None if the package can't be imported."""
+-        try:
+-            import comfyui_frontend_package
+-        except ImportError:
+-            return None
+-        return str(importlib.resources.files(comfyui_frontend_package) / "static")
+-
+-    @classmethod
+     def default_frontend_path(cls) -> str:
+-        path = cls._package_frontend_path()
+-        if path is None:
++        if not (cls.BUNDLED_FRONTEND / "index.html").is_file():
+             logging.error(
+                 f"""
+ ********** ERROR ***********
+ 
+-comfyui-frontend-package is not installed.
+-
+-{frontend_install_warning_message()}
++The OpenNodes UI frontend is missing from {cls.BUNDLED_FRONTEND}.
++
++Restore that folder from the OpenNodes UI repository, or pass --front-end-root with a built frontend.
+ 
+ ********** ERROR ***********
+ """.strip()
+             )
+             sys.exit(-1)
+-        return path
+-
+-    @classmethod
+-    def serves_bundled(cls, web_root: str) -> bool:
+-        """Whether web_root is the frontend bundled in comfyui-frontend-package."""
+-        try:
+-            package_path = cls._package_frontend_path()  # not default_frontend_path(), which exits without the package
+-        except Exception:  # a broken install can raise anything on import
+-            logging.warning("Could not import comfyui-frontend-package to identify the served frontend.", exc_info=True)
+-            return False
+-        return package_path is not None and web_root == package_path
+-
+-    @classmethod
+-    def served_version(cls, web_root: str) -> Optional[str]:
+-        """The version of the official frontend at web_root, or None if it isn't one we can identify."""
+-        path = Path(web_root)
+-        if path.parent.parent == Path(cls.CUSTOM_FRONTENDS_ROOT):
+-            return path.name if path.parent.name.lower() == "comfy-org_comfyui_frontend" else None
+-        if not cls.serves_bundled(web_root):
+-            return None
+-        try:
+-            return version("comfyui-frontend-package")
+-        except PackageNotFoundError:
+-            return None
+-        except Exception as e:  # unreadable metadata: report it, but an unknown version must not stop startup
+-            logging.warning(f"Could not read the comfyui-frontend-package version: {e}")
+-            return None
++        return str(cls.BUNDLED_FRONTEND)
+ 
+     @classmethod
+     def template_asset_map(cls) -> Optional[Dict[str, str]]:
+         """Return a mapping of template asset names to their absolute paths."""
+         try:
+-            from comfyui_workflow_templates import (
++            from comfyui_workflow_templates_core import (
+                 get_asset_path,
+                 iter_templates,
+             )
+@@ -306,7 +140,7 @@
+                 f"""
+ ********** ERROR ***********
+ 
+-comfyui-workflow-templates is not installed.
++comfyui-workflow-templates-core is not installed.
+ 
+ {frontend_install_warning_message()}
+ 
+@@ -328,7 +162,7 @@
+                     asset_map[asset.filename] = get_asset_path(
+                         entry.template_id, asset.filename
+                     )
+-                except FileNotFoundError:
++                except (FileNotFoundError, ModuleNotFoundError):
+                     continue
+                 except Exception as exc:
+                     logging.error(f"Failed to resolve template asset paths: {exc}")
+@@ -378,107 +212,10 @@
+             return None
+ 
+     @classmethod
+-    def parse_version_string(cls, value: str) -> tuple[str, str, str]:
+-        """
+-        Args:
+-            value (str): The version string to parse.
+-
+-        Returns:
+-            tuple[str, str]: A tuple containing provider name and version.
+-
+-        Raises:
+-            argparse.ArgumentTypeError: If the version string is invalid.
+-        """
+-        VERSION_PATTERN = r"^([a-zA-Z0-9][a-zA-Z0-9-]{0,38})/([a-zA-Z0-9_.-]+)@(v?\d+\.\d+\.\d+[-._a-zA-Z0-9]*|latest|prerelease)$"
+-        match_result = re.match(VERSION_PATTERN, value)
+-        if match_result is None:
+-            raise argparse.ArgumentTypeError(f"Invalid version string: {value}")
+-
+-        return match_result.group(1), match_result.group(2), match_result.group(3)
+-
+-    @classmethod
+-    def init_frontend_unsafe(
+-        cls, version_string: str, provider: Optional[FrontEndProvider] = None
+-    ) -> str:
+-        """
+-        Initializes the frontend for the specified version.
+-
+-        Args:
+-            version_string (str): The version string.
+-            provider (FrontEndProvider, optional): The provider to use. Defaults to None.
+-
+-        Returns:
+-            str: The path to the initialized frontend.
+-
+-        Raises:
+-            Exception: If there is an error during the initialization process.
+-            main error source might be request timeout or invalid URL.
+-        """
+-        if version_string == DEFAULT_VERSION_STRING:
+-            check_comfy_packages_versions()
+-            return cls.default_frontend_path()
+-
+-        repo_owner, repo_name, version = cls.parse_version_string(version_string)
+-
+-        if version not in ("latest", "prerelease"):
+-            expected_path = str(
+-                Path(cls.CUSTOM_FRONTENDS_ROOT)
+-                / f"{repo_owner}_{repo_name}"
+-                / version.lstrip("v")
+-            )
+-            if os.path.exists(expected_path):
+-                logging.info(
+-                    f"Using existing copy of specific frontend version tag: {repo_owner}/{repo_name}@{version}"
+-                )
+-                return expected_path
+-
+-        logging.info(
+-            f"Initializing frontend: {repo_owner}/{repo_name}@{version}, requesting version details from GitHub..."
+-        )
+-
+-        provider = provider or FrontEndProvider(repo_owner, repo_name)
+-        release = provider.get_release(version)
+-
+-        semantic_version = release["tag_name"].lstrip("v")
+-        web_root = str(
+-            Path(cls.CUSTOM_FRONTENDS_ROOT) / provider.folder_name / semantic_version
+-        )
+-        if not os.path.exists(web_root):
+-            try:
+-                os.makedirs(web_root, exist_ok=True)
+-                logging.info(
+-                    "Downloading frontend(%s) version(%s) to (%s)",
+-                    provider.folder_name,
+-                    semantic_version,
+-                    web_root,
+-                )
+-                logging.debug(release)
+-                download_release_asset_zip(release, destination_path=web_root)
+-            finally:
+-                # Clean up the directory if it is empty, i.e. the download failed
+-                if not os.listdir(web_root):
+-                    os.rmdir(web_root)
+-
+-        return web_root
+-
+-    @classmethod
+-    def init_frontend(cls, version_string: str) -> str:
+-        """
+-        Initializes the frontend with the specified version string.
+-
+-        Args:
+-            version_string (str): The version string to initialize the frontend with.
+-
+-        Returns:
+-            str: The path of the initialized frontend.
+-        """
+-        try:
+-            return cls.init_frontend_unsafe(version_string)
+-        except Exception as e:
+-            logging.error("Failed to initialize frontend: %s", e)
+-            logging.info("Falling back to the default frontend.")
+-            check_comfy_packages_versions()
+-            return cls.default_frontend_path()
++    def init_frontend(cls) -> str:
++        check_comfy_packages_versions()
++        return cls.default_frontend_path()
++
+     @classmethod
+     def template_asset_handler(cls):
+         assets = cls.template_asset_map()
+diff --git a/tests-unit/app_test/frontend_manager_test.py b/tests-unit/app_test/frontend_manager_test.py
+--- a/tests-unit/app_test/frontend_manager_test.py
++++ b/tests-unit/app_test/frontend_manager_test.py
+@@ -1,84 +1,9 @@
+-import argparse
+-from importlib.metadata import PackageNotFoundError
+ from types import SimpleNamespace
+-from unittest.mock import Mock, patch, mock_open
++from unittest.mock import patch, mock_open
+ 
+ import pytest
+-from requests.exceptions import HTTPError
+ 
+-from app.frontend_management import (
+-    FrontendManager,
+-    FrontEndProvider,
+-    Release,
+-)
+-from comfy.cli_args import DEFAULT_VERSION_STRING
+-
+-
+-@pytest.fixture
+-def mock_releases():
+-    return [
+-        Release(
+-            id=1,
+-            tag_name="1.0.0",
+-            name="Release 1.0.0",
+-            prerelease=False,
+-            created_at="2022-01-01T00:00:00Z",
+-            published_at="2022-01-01T00:00:00Z",
+-            body="Release notes for 1.0.0",
+-            assets=[{"name": "dist.zip", "url": "https://example.com/dist.zip"}],
+-        ),
+-        Release(
+-            id=2,
+-            tag_name="v2.0.0",
+-            name="Release 2.0.0",
+-            prerelease=False,
+-            created_at="2022-02-01T00:00:00Z",
+-            published_at="2022-02-01T00:00:00Z",
+-            body="Release notes for 2.0.0",
+-            assets=[{"name": "dist.zip", "url": "https://example.com/dist.zip"}],
+-        ),
+-    ]
+-
+-
+-@pytest.fixture
+-def mock_github(mock_releases):
+-    """Serve release lookups by tag from mock_releases and record the requested URLs."""
+-    releases_by_tag = {release["tag_name"]: release for release in mock_releases}
+-    requested_urls = []
+-
+-    def fake_get(url, timeout=None):
+-        requested_urls.append(url)
+-        release = releases_by_tag.get(url.rsplit("/", 1)[-1])
+-        return SimpleNamespace(
+-            status_code=200 if release else 404,
+-            json=lambda: release,
+-            raise_for_status=lambda: None,
+-        )
+-
+-    with patch("app.frontend_management.requests.get", side_effect=fake_get):
+-        yield requested_urls
+-
+-
+-@pytest.fixture
+-def mock_provider(mock_releases, mock_github):
+-    provider = FrontEndProvider(
+-        owner="test-owner",
+-        repo="test-repo",
+-    )
+-    provider.latest_release = mock_releases[1]
+-    FrontendManager.PROVIDERS = [provider]
+-    return provider
+-
+-
+-@pytest.fixture(autouse=True)
+-def no_network():
+-    """Fail any GitHub request a test did not mock, so the unit tests never hit the network."""
+-
+-    def refuse(url, *args, **kwargs):
+-        raise AssertionError(f"unexpected network request to {url}")
+-
+-    with patch("app.frontend_management.requests.get", side_effect=refuse):
+-        yield
++from app.frontend_management import FrontendManager
+ 
+ 
+ @pytest.fixture(autouse=True)
+@@ -90,248 +15,23 @@
+     app.frontend_management.COMFY_PACKAGE_VERSIONS = []
+ 
+ 
+-def test_get_release(mock_provider, mock_releases, mock_github):
+-    release = mock_provider.get_release("2.0.0")
++def test_init_frontend_serves_the_bundled_frontend():
++    with patch("app.frontend_management.check_comfy_packages_versions") as mock_check:
++        frontend_path = FrontendManager.init_frontend()
+ 
+-    assert release == mock_releases[1]
+-    assert mock_github == ["https://api.github.com/repos/test-owner/test-repo/releases/tags/v2.0.0"]
+-
+-
+-def test_get_release_without_v_prefix_tag(mock_provider, mock_releases, mock_github):
+-    release = mock_provider.get_release("1.0.0")
+-
+-    assert release == mock_releases[0]
+-    assert mock_github == [
+-        "https://api.github.com/repos/test-owner/test-repo/releases/tags/v1.0.0",
+-        "https://api.github.com/repos/test-owner/test-repo/releases/tags/1.0.0",
+-    ]
+-
+-
+-def test_get_release_rate_limited(mock_provider):
+-    response = Mock(status_code=403)
+-    response.raise_for_status.side_effect = HTTPError("403 rate limit exceeded")
+-    with patch("app.frontend_management.requests.get", return_value=response) as mock_get:
+-        with pytest.raises(HTTPError):
+-            mock_provider.get_release("2.0.0")
+-    mock_get.assert_called_once()
+-
+-
+-def _release_page(releases, next_url=None):
+-    return SimpleNamespace(
+-        status_code=200,
+-        json=lambda: releases,
+-        raise_for_status=lambda: None,
+-        links={"next": {"url": next_url}} if next_url else {},
+-    )
+-
+-
+-def _prerelease(tag):
+-    return Release(
+-        id=3,
+-        tag_name=tag,
+-        name=tag,
+-        prerelease=True,
+-        created_at="2022-03-01T00:00:00Z",
+-        published_at="2022-03-01T00:00:00Z",
+-        body="",
+-    )
+-
+-
+-def test_get_release_prerelease_stops_at_first_page(mock_releases):
+-    provider = FrontEndProvider(owner="test-owner", repo="test-repo")
+-    first_page = [_prerelease("v3.0.0-rc1"), *mock_releases, _prerelease("v2.5.0-rc1")]
+-    # side_effect with one page: a second request raises StopIteration instead of looping forever.
+-    with patch(
+-        "app.frontend_management.requests.get",
+-        side_effect=[_release_page(first_page, next_url=f"{provider.release_url}?page=2")],
+-    ) as mock_get:
+-        release = provider.get_release("prerelease")
+-
+-    assert release["tag_name"] == "v3.0.0-rc1"
+-    assert [call.args[0] for call in mock_get.call_args_list] == [provider.release_url]
+-
+-
+-def test_get_release_prerelease_pages_until_found(mock_releases):
+-    provider = FrontEndProvider(owner="test-owner", repo="test-repo")
+-    page2_url = f"{provider.release_url}?page=2"
+-    pages = {
+-        provider.release_url: _release_page(mock_releases, next_url=page2_url),
+-        page2_url: _release_page([_prerelease("v1.5.0-rc1")], next_url=f"{provider.release_url}?page=3"),
+-    }
+-    def fake_get(url, timeout=None):
+-        assert url in pages, f"unexpected request to {url}"
+-        return pages[url]
+-
+-    with patch("app.frontend_management.requests.get", side_effect=fake_get) as mock_get:
+-        release = provider.get_release("prerelease")
+-
+-    assert release["tag_name"] == "v1.5.0-rc1"
+-    assert [call.args[0] for call in mock_get.call_args_list] == [provider.release_url, page2_url]
+-
+-
+-def test_get_release_prerelease_none_found(mock_releases):
+-    provider = FrontEndProvider(owner="test-owner", repo="test-repo")
+-    with patch("app.frontend_management.requests.get", return_value=_release_page(mock_releases)):
+-        with pytest.raises(ValueError, match="No pre-releases found"):
+-            provider.get_release("prerelease")
+-
+-
+-def test_get_release_prerelease_reuses_fetched_release_list(mock_releases):
+-    provider = FrontEndProvider(owner="test-owner", repo="test-repo")
+-    provider.all_releases = [*mock_releases, _prerelease("v1.5.0-rc1")]
+-
+-    # The autouse no_network guard fails the test if this makes a request.
+-    assert provider.get_release("prerelease")["tag_name"] == "v1.5.0-rc1"
+-
+-
+-def test_all_releases_collects_every_page(mock_releases):
+-    provider = FrontEndProvider(owner="test-owner", repo="test-repo")
+-    page2_url = f"{provider.release_url}?page=2"
+-    pages = {
+-        provider.release_url: _release_page(mock_releases[:1], next_url=page2_url),
+-        page2_url: _release_page(mock_releases[1:]),
+-    }
+-    with patch("app.frontend_management.requests.get", side_effect=lambda url, timeout=None: pages[url]):
+-        assert provider.all_releases == mock_releases
+-
+-
+-def test_get_release_latest(mock_provider, mock_releases):
+-    version = "latest"
+-    release = mock_provider.get_release(version)
+-    assert release == mock_releases[1]
+-
+-
+-def test_get_release_invalid_version(mock_provider):
+-    version = "invalid"
+-    with pytest.raises(ValueError):
+-        mock_provider.get_release(version)
+-
+-
+-def test_init_frontend_default():
+-    version_string = DEFAULT_VERSION_STRING
+-    frontend_path = FrontendManager.init_frontend(version_string)
+-    assert frontend_path == FrontendManager.default_frontend_path()
+-
+-
+-def test_init_frontend_invalid_version(mock_github):
+-    version_string = "test-owner/test-repo@1.100.99"
+-    with pytest.raises(ValueError):
+-        FrontendManager.init_frontend_unsafe(version_string)
+-
+-
+-def test_init_frontend_invalid_provider():
+-    version_string = "invalid/invalid@latest"
+-    response = Mock(status_code=404)
+-    response.raise_for_status.side_effect = HTTPError("404 Not Found")
+-    with patch("app.frontend_management.requests.get", return_value=response) as mock_get:
+-        with pytest.raises(HTTPError):
+-            FrontendManager.init_frontend_unsafe(version_string)
+-    mock_get.assert_called_once()
+-    assert mock_get.call_args.args[0] == "https://api.github.com/repos/invalid/invalid/releases/latest"
+-
+-
+-@pytest.fixture
+-def mock_os_functions():
+-    with (
+-        patch("app.frontend_management.os.makedirs") as mock_makedirs,
+-        patch("app.frontend_management.os.listdir") as mock_listdir,
+-        patch("app.frontend_management.os.rmdir") as mock_rmdir,
+-    ):
+-        mock_listdir.return_value = []  # Simulate empty directory
+-        yield mock_makedirs, mock_listdir, mock_rmdir
+-
+-
+-@pytest.fixture
+-def mock_download():
+-    with patch("app.frontend_management.download_release_asset_zip") as mock:
+-        mock.side_effect = Exception("Download failed")  # Simulate download failure
+-        yield mock
+-
+-
+-def test_finally_block(mock_os_functions, mock_download, mock_provider):
+-    # Arrange
+-    mock_makedirs, mock_listdir, mock_rmdir = mock_os_functions
+-    version_string = "test-owner/test-repo@1.0.0"
+-
+-    # Act & Assert
+-    with pytest.raises(Exception):
+-        FrontendManager.init_frontend_unsafe(version_string, mock_provider)
+-
+-    # Assert
+-    mock_makedirs.assert_called_once()
+-    mock_download.assert_called_once()
+-    mock_listdir.assert_called_once()
+-    mock_rmdir.assert_called_once()
+-
+-
+-@pytest.mark.parametrize("version", ["1.0.0", "v1.0.0"])
+-def test_init_frontend_uses_cached_version(tmp_path, version):
+-    cached = tmp_path / "test-owner_test-repo" / "1.0.0"
+-    cached.mkdir(parents=True)
+-
+-    with (
+-        patch.object(FrontendManager, "CUSTOM_FRONTENDS_ROOT", str(tmp_path)),
+-        patch.object(FrontEndProvider, "get_release", side_effect=HTTPError("403 rate limit exceeded")),
+-        patch.object(FrontendManager, "default_frontend_path", return_value="/default/path"),
+-    ):
+-        frontend_path = FrontendManager.init_frontend(f"test-owner/test-repo@{version}")
+-
+-    assert frontend_path == str(cached)
+-
+-
+-def test_parse_version_string():
+-    version_string = "owner/repo@1.0.0"
+-    repo_owner, repo_name, version = FrontendManager.parse_version_string(
+-        version_string
+-    )
+-    assert repo_owner == "owner"
+-    assert repo_name == "repo"
+-    assert version == "1.0.0"
+-
+-
+-def test_parse_version_string_invalid():
+-    version_string = "invalid"
+-    with pytest.raises(argparse.ArgumentTypeError):
+-        FrontendManager.parse_version_string(version_string)
+-
+-
+-def test_init_frontend_default_with_mocks():
+-    # Arrange
+-    version_string = DEFAULT_VERSION_STRING
+-
+-    # Act
+-    with (
+-        patch("app.frontend_management.check_comfy_packages_versions") as mock_check,
+-        patch.object(
+-            FrontendManager, "default_frontend_path", return_value="/mocked/path"
+-        ),
+-    ):
+-        frontend_path = FrontendManager.init_frontend(version_string)
+-
+-    # Assert
+-    assert frontend_path == "/mocked/path"
++    assert frontend_path == str(FrontendManager.BUNDLED_FRONTEND)
++    assert (FrontendManager.BUNDLED_FRONTEND / "index.html").is_file()
+     mock_check.assert_called_once()
+ 
+ 
+-def test_init_frontend_fallback_on_error():
+-    # Arrange
+-    version_string = "test-owner/test-repo@1.0.0"
++def test_default_frontend_path_exits_without_the_bundle(tmp_path):
++    with patch.object(FrontendManager, "BUNDLED_FRONTEND", tmp_path):
++        with pytest.raises(SystemExit):
++            FrontendManager.default_frontend_path()
+ 
+-    # Act
+-    with (
+-        patch.object(
+-            FrontendManager, "init_frontend_unsafe", side_effect=Exception("Test error")
+-        ),
+-        patch("app.frontend_management.check_comfy_packages_versions") as mock_check,
+-        patch.object(
+-            FrontendManager, "default_frontend_path", return_value="/default/path"
+-        ),
+-    ):
+-        frontend_path = FrontendManager.init_frontend(version_string)
+ 
+-    # Assert
+-    assert frontend_path == "/default/path"
+-    mock_check.assert_called_once()
++def test_requirements_list_no_frontend_package():
++    assert FrontendManager.get_required_frontend_version() is None
+ 
+ 
+ def test_get_frontend_version():
+@@ -373,7 +73,7 @@
+     mock_requirements_content = """torch
+ torchsde
+ comfyui-frontend-package==1.25.0
+-comfyui-workflow-templates==0.1.41
++comfyui-workflow-templates-core==0.1.41
+ other-package==1.0.0
+ numpy"""
+ 
+@@ -405,7 +105,7 @@
+     # Arrange
+     mock_requirements_content = """torch
+ torchsde
+-comfyui-workflow-templates==1.0.0.beta
++comfyui-workflow-templates-core==1.0.0.beta
+ other-package==1.0.0
+ numpy"""
+ 
+@@ -458,11 +158,11 @@
+ 
+     with (
+         patch(
+-            "comfyui_workflow_templates.iter_templates",
++            "comfyui_workflow_templates_core.iter_templates",
+             return_value=template_entries,
+         ),
+         patch(
+-            "comfyui_workflow_templates.get_asset_path",
++            "comfyui_workflow_templates_core.get_asset_path",
+             side_effect=get_asset_path,
+         ),
+     ):
+@@ -471,65 +171,21 @@
+     assert asset_map == {"example.json": "/templates/example.json"}
+ 
+ 
+-def test_served_version_of_a_downloaded_frontend():
+-    root = FrontendManager.CUSTOM_FRONTENDS_ROOT
+-    assert FrontendManager.served_version(f"{root}/Comfy-Org_ComfyUI_frontend/1.59.0") == "1.59.0"
+-    assert FrontendManager.served_version(f"{root}/comfy-org_comfyui_frontend/1.57.0") == "1.57.0"
++def test_template_asset_map_skips_bundles_that_are_not_installed():
++    template_entries = [
++        SimpleNamespace(template_id="open", assets=[SimpleNamespace(filename="open.json")]),
++        SimpleNamespace(template_id="api_partner", assets=[SimpleNamespace(filename="api_partner-1.webp")]),
++    ]
+ 
++    def get_asset_path(template_id, filename):
++        if template_id == "api_partner":
++            raise ModuleNotFoundError("comfyui_workflow_templates_media_api")
++        return f"/templates/{filename}"
+ 
+-def test_served_version_ignores_other_downloaded_frontends():
+-    root = FrontendManager.CUSTOM_FRONTENDS_ROOT
+-    assert FrontendManager.served_version(f"{root}/someone_ComfyUI_frontend/1.2.3") is None
++    with (
++        patch("comfyui_workflow_templates_core.iter_templates", return_value=template_entries),
++        patch("comfyui_workflow_templates_core.get_asset_path", side_effect=get_asset_path),
++    ):
++        asset_map = FrontendManager.template_asset_map()
+ 
+-
+-def test_served_version_of_the_default_frontend():
+-    with patch.object(FrontendManager, "_package_frontend_path", return_value="/site/static"):
+-        with patch("app.frontend_management.version", return_value="1.57.6") as installed:
+-            assert FrontendManager.served_version("/site/static") == "1.57.6"
+-    installed.assert_called_once_with("comfyui-frontend-package")
+-
+-
+-def test_served_version_does_not_exit_without_the_frontend_package():
+-    with patch.object(FrontendManager, "_package_frontend_path", return_value=None):
+-        with patch.object(FrontendManager, "default_frontend_path", side_effect=SystemExit(-1)):
+-            assert FrontendManager.served_version("/some/other/frontend") is None
+-
+-
+-def test_served_version_does_not_exit_when_the_frontend_package_fails_to_import():
+-    real_import = __import__
+-
+-    def broken_import(name, *args, **kwargs):
+-        if name == "comfyui_frontend_package":
+-            raise ImportError("broken install")
+-        return real_import(name, *args, **kwargs)
+-
+-    with patch("builtins.__import__", side_effect=broken_import):
+-        assert FrontendManager.served_version("/some/other/frontend") is None
+-
+-
+-def test_served_version_survives_a_frontend_package_that_raises_on_import():
+-    # Not an ImportError: a broken install can raise anything on import.
+-    with patch.object(FrontendManager, "_package_frontend_path", side_effect=SyntaxError("broken install")):
+-        assert FrontendManager.served_version("/some/other/frontend") is None
+-
+-
+-def test_served_version_is_unknown_when_the_package_metadata_is_missing():
+-    with patch.object(FrontendManager, "_package_frontend_path", return_value="/site/static"):
+-        with patch("app.frontend_management.version", side_effect=PackageNotFoundError("comfyui-frontend-package")):
+-            assert FrontendManager.served_version("/site/static") is None
+-
+-
+-def test_served_version_logs_an_unexpected_metadata_error(caplog):
+-    with patch.object(FrontendManager, "_package_frontend_path", return_value="/site/static"):
+-        with patch("app.frontend_management.version", side_effect=ValueError("bad metadata")):
+-            with caplog.at_level("WARNING"):
+-                assert FrontendManager.served_version("/site/static") is None
+-    assert "bad metadata" in caplog.text
+-
+-
+-def test_serves_bundled_only_for_the_package_frontend():
+-    with patch.object(FrontendManager, "_package_frontend_path", return_value="/site/static"):
+-        assert FrontendManager.serves_bundled("/site/static") is True
+-        assert FrontendManager.serves_bundled(f"{FrontendManager.CUSTOM_FRONTENDS_ROOT}/Comfy-Org_ComfyUI_frontend/1.59.0") is False
+-    with patch.object(FrontendManager, "_package_frontend_path", side_effect=SyntaxError("broken install")):
+-        assert FrontendManager.serves_bundled("/site/static") is False
++    assert asset_map == {"open.json": "/templates/open.json"}

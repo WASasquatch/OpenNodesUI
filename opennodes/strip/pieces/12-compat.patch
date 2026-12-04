@@ -1,0 +1,9 @@
+diff --git a/main.py b/main.py
+index 398ec79f084c769e1cf29fbfdcf799506aeb924c..c679c87a9ef44f24d56e14409ad9708312a4218b 100644
+--- a/main.py
++++ b/main.py
+@@ -1,3 +1,4 @@
++import opennodes.compat
+ import comfy.options
+ comfy.options.enable_args_parsing()
+ 

@@ -1,0 +1,13 @@
+diff --git a/.gitignore b/.gitignore
+index 7af67dde636f144e42492fa70ce09e5ae226b0bd..31081a19c60135d4219005b5d54e68eed2e740d6 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -25,3 +25,8 @@ filtered-openapi.yaml
+ uv.lock
+ .comfy_environment
+ /previews/
++.claude/
++.agents/
++.amp/
++.cursor/
++.mcp.json

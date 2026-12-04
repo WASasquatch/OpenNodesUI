@@ -1,0 +1,1 @@
+comfyui-open-manager==0.9.4

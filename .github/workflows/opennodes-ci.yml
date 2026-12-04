@@ -1,0 +1,50 @@
+name: "CI"
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Upstream base
+        run: |
+          git remote add upstream https://github.com/comfyanonymous/ComfyUI.git
+          git fetch --depth=1 upstream "$(cat opennodes/strip/upstream.txt)"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt -r manager_requirements.txt -r tests-unit/requirements.txt
+
+      - name: Strip check
+        run: python opennodes/strip/check.py
+
+      - name: Unit tests
+        run: python -m pytest tests-unit -q -p no:cacheprovider
+
+      - name: Fork tests
+        run: python -m pytest opennodes/tests -q -p no:cacheprovider
+
+      - name: Execution tests
+        run: python -m pytest tests/execution -q -p no:cacheprovider --skip-timing-checks
+
+      - name: Starts
+        run: python main.py --cpu --quick-test-for-ci

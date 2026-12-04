@@ -1,0 +1,230 @@
+diff --git a/.ci/update_windows/update.py b/.ci/update_windows/update.py
+index fe646a6ed424fd0868318f162335b3deb849cb44..ef91497e3378d56b1fae0396591da2a66cf13404 100755
+--- a/.ci/update_windows/update.py
++++ b/.ci/update_windows/update.py
+@@ -125,6 +125,8 @@ cur_path = os.path.dirname(update_py_path)
+ 
+ req_path = os.path.join(cur_path, "current_requirements.txt")
+ repo_req_path = os.path.join(repo_path, "requirements.txt")
++manager_req_path = os.path.join(cur_path, "current_manager_requirements.txt")
++repo_manager_req_path = os.path.join(repo_path, "manager_requirements.txt")
+ 
+ 
+ def files_equal(file1, file2):
+@@ -144,17 +146,18 @@ if self_update and not files_equal(update_py_path, repo_update_py_path) and file
+     shutil.copy(repo_update_py_path, os.path.join(cur_path, "update_new.py"))
+     exit()
+ 
+-if not os.path.exists(req_path) or not files_equal(repo_req_path, req_path):
+-    import subprocess
+-    try:
+-        subprocess.check_call([sys.executable, '-s', '-m', 'pip', 'install', '-r', repo_req_path])
+-        shutil.copy(repo_req_path, req_path)
+-    except:
+-        pass
++for req_path, repo_req_path in ((req_path, repo_req_path), (manager_req_path, repo_manager_req_path)):
++    if os.path.exists(repo_req_path) and (not os.path.exists(req_path) or not files_equal(repo_req_path, req_path)):
++        import subprocess
++        try:
++            subprocess.check_call([sys.executable, '-s', '-m', 'pip', 'install', '-r', repo_req_path])
++            shutil.copy(repo_req_path, req_path)
++        except:
++            pass
+ 
+ 
+-stable_update_script = os.path.join(repo_path, ".ci/update_windows/update_comfyui_stable.bat")
+-stable_update_script_to = os.path.join(cur_path, "update_comfyui_stable.bat")
++stable_update_script = os.path.join(repo_path, ".ci/update_windows/update_opennodesui_stable.bat")
++stable_update_script_to = os.path.join(cur_path, "update_opennodesui_stable.bat")
+ 
+ try:
+     if not file_size(stable_update_script_to) > 10:
+diff --git a/.ci/update_windows/update_comfyui.bat b/.ci/update_windows/update_comfyui.bat
+deleted file mode 100755
+index bb08c0de0c7bfcf7cdecfda45edc72805bc3adea..0000000000000000000000000000000000000000
+--- a/.ci/update_windows/update_comfyui.bat
++++ /dev/null
+@@ -1,8 +0,0 @@
+-@echo off
+-..\python_embeded\python.exe .\update.py ..\ComfyUI\
+-if exist update_new.py (
+-  move /y update_new.py update.py
+-  echo Running updater again since it got updated.
+-  ..\python_embeded\python.exe .\update.py ..\ComfyUI\ --skip_self_update
+-)
+-if "%~1"=="" pause
+diff --git a/.ci/update_windows/update_comfyui_stable.bat b/.ci/update_windows/update_comfyui_stable.bat
+deleted file mode 100755
+index e18010da39d37b063f44ec811340c43d4739e874..0000000000000000000000000000000000000000
+--- a/.ci/update_windows/update_comfyui_stable.bat
++++ /dev/null
+@@ -1,8 +0,0 @@
+-@echo off
+-..\python_embeded\python.exe .\update.py ..\ComfyUI\ --stable
+-if exist update_new.py (
+-  move /y update_new.py update.py
+-  echo Running updater again since it got updated.
+-  ..\python_embeded\python.exe .\update.py ..\ComfyUI\ --skip_self_update --stable
+-)
+-if "%~1"=="" pause
+diff --git a/.ci/update_windows/update_opennodesui.bat b/.ci/update_windows/update_opennodesui.bat
+new file mode 100755
+index 0000000000000000000000000000000000000000..67a9145cc30c5c57c6fc46352f8f2cdcefa07d26
+--- /dev/null
++++ b/.ci/update_windows/update_opennodesui.bat
+@@ -0,0 +1,8 @@
++@echo off
++..\python_embeded\python.exe .\update.py ..\OpenNodesUI\
++if exist update_new.py (
++  move /y update_new.py update.py
++  echo Running updater again since it got updated.
++  ..\python_embeded\python.exe .\update.py ..\OpenNodesUI\ --skip_self_update
++)
++if "%~1"=="" pause
+diff --git a/.ci/update_windows/update_opennodesui_stable.bat b/.ci/update_windows/update_opennodesui_stable.bat
+new file mode 100755
+index 0000000000000000000000000000000000000000..901a1e7c09d45232f61c1387912b65c203652f5d
+--- /dev/null
++++ b/.ci/update_windows/update_opennodesui_stable.bat
+@@ -0,0 +1,8 @@
++@echo off
++..\python_embeded\python.exe .\update.py ..\OpenNodesUI\ --stable
++if exist update_new.py (
++  move /y update_new.py update.py
++  echo Running updater again since it got updated.
++  ..\python_embeded\python.exe .\update.py ..\OpenNodesUI\ --skip_self_update --stable
++)
++if "%~1"=="" pause
+diff --git a/.ci/windows_amd_base_files/README_VERY_IMPORTANT.txt b/.ci/windows_amd_base_files/README_VERY_IMPORTANT.txt
+index 2c72c8a1384cd7592f31e51e399ee992f8990870..00abef2b2b2d4758a8b1f2b02a918fecb774227e 100755
+--- a/.ci/windows_amd_base_files/README_VERY_IMPORTANT.txt
++++ b/.ci/windows_amd_base_files/README_VERY_IMPORTANT.txt
+@@ -6,21 +6,21 @@ If you have a AMD gpu:
+ 
+ run_amd_gpu.bat
+ 
+-If you have memory issues you can try enabling the new dynamic memory management by running comfyui with:
++If you have memory issues you can try enabling the new dynamic memory management by running OpenNodes UI with:
+ 
+ run_amd_gpu_enable_dynamic_vram.bat
+ 
+-IF YOU GET A RED ERROR IN THE UI MAKE SURE YOU HAVE A MODEL/CHECKPOINT IN: ComfyUI\models\checkpoints
++IF YOU GET A RED ERROR IN THE UI MAKE SURE YOU HAVE A MODEL/CHECKPOINT IN: OpenNodesUI\models\checkpoints
+ 
+ You can download the stable diffusion XL one from: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/sd_xl_base_1.0_0.9vae.safetensors
+ 
+ 
+ RECOMMENDED WAY TO UPDATE:
+-To update the ComfyUI code: update\update_comfyui.bat
++To update OpenNodes UI: update\update_opennodesui.bat
+ 
+ 
+-TO SHARE MODELS BETWEEN COMFYUI AND ANOTHER UI:
+-In the ComfyUI directory you will find a file: extra_model_paths.yaml.example
++TO SHARE MODELS BETWEEN OPENNODES UI AND ANOTHER UI:
++In the OpenNodesUI directory you will find a file: extra_model_paths.yaml.example
+ Rename this file to: extra_model_paths.yaml and edit it with your favorite text editor.
+ 
+ 
+diff --git a/.ci/windows_amd_base_files/run_amd_gpu.bat b/.ci/windows_amd_base_files/run_amd_gpu.bat
+index 274d7c9486e0ee182ef8fbe16d34ca95e05e90ec..5ab81faac6177294c04bc54381021441546e336e 100755
+--- a/.ci/windows_amd_base_files/run_amd_gpu.bat
++++ b/.ci/windows_amd_base_files/run_amd_gpu.bat
+@@ -1,2 +1,2 @@
+-.\python_embeded\python.exe -s ComfyUI\main.py --windows-standalone-build
++.\python_embeded\python.exe -s OpenNodesUI\main.py --windows-standalone-build --enable-manager
+ pause
+diff --git a/.ci/windows_amd_base_files/run_amd_gpu_enable_dynamic_vram.bat b/.ci/windows_amd_base_files/run_amd_gpu_enable_dynamic_vram.bat
+index 94ad3194220a71486ac031d1fa2ed14a63688920..0355371b73c1ac1a6b4a799f418981b4d2b1fe5d 100755
+--- a/.ci/windows_amd_base_files/run_amd_gpu_enable_dynamic_vram.bat
++++ b/.ci/windows_amd_base_files/run_amd_gpu_enable_dynamic_vram.bat
+@@ -1,2 +1,2 @@
+-.\python_embeded\python.exe -s ComfyUI\main.py --windows-standalone-build --enable-dynamic-vram
++.\python_embeded\python.exe -s OpenNodesUI\main.py --windows-standalone-build --enable-manager --enable-dynamic-vram
+ pause
+diff --git a/.ci/windows_intel_base_files/run_intel_gpu.bat b/.ci/windows_intel_base_files/run_intel_gpu.bat
+index 274d7c9486e0ee182ef8fbe16d34ca95e05e90ec..5ab81faac6177294c04bc54381021441546e336e 100755
+--- a/.ci/windows_intel_base_files/run_intel_gpu.bat
++++ b/.ci/windows_intel_base_files/run_intel_gpu.bat
+@@ -1,2 +1,2 @@
+-.\python_embeded\python.exe -s ComfyUI\main.py --windows-standalone-build
++.\python_embeded\python.exe -s OpenNodesUI\main.py --windows-standalone-build --enable-manager
+ pause
+diff --git a/.ci/windows_nightly_base_files/run_nvidia_gpu_fast.bat b/.ci/windows_nightly_base_files/run_nvidia_gpu_fast.bat
+index ca6d6868af4e19fb9ee764241030451d0d15f42d..7eceea029436fe7f0e0c81436e151ab67a3b39ea 100644
+--- a/.ci/windows_nightly_base_files/run_nvidia_gpu_fast.bat
++++ b/.ci/windows_nightly_base_files/run_nvidia_gpu_fast.bat
+@@ -1,2 +1,2 @@
+-.\python_embeded\python.exe -s ComfyUI\main.py --windows-standalone-build --fast
++.\python_embeded\python.exe -s OpenNodesUI\main.py --windows-standalone-build --enable-manager --fast
+ pause
+diff --git a/.ci/windows_nvidia_base_files/README_VERY_IMPORTANT.txt b/.ci/windows_nvidia_base_files/README_VERY_IMPORTANT.txt
+index 8ab70c8905b4a240d51b43c835747b5c0dcf9ef9..2813952169ecd980af56316e1cd67709094da7ba 100755
+--- a/.ci/windows_nvidia_base_files/README_VERY_IMPORTANT.txt
++++ b/.ci/windows_nvidia_base_files/README_VERY_IMPORTANT.txt
+@@ -6,29 +6,29 @@ run_nvidia_gpu.bat
+ 
+ if you want to enable the fast fp16 accumulation (faster for fp16 models with slightly less quality):
+ 
+-run_nvidia_gpu_fast_fp16_accumulation.bat
++advanced\run_nvidia_gpu_fast_fp16_accumulation.bat
+ 
+ 
+ To run it in slow CPU mode:
+ 
+-run_cpu.bat
++advanced\run_cpu.bat
+ 
+ 
+ 
+-IF YOU GET A RED ERROR IN THE UI MAKE SURE YOU HAVE A MODEL/CHECKPOINT IN: ComfyUI\models\checkpoints
++IF YOU GET A RED ERROR IN THE UI MAKE SURE YOU HAVE A MODEL/CHECKPOINT IN: OpenNodesUI\models\checkpoints
+ 
+ You can download the stable diffusion 1.5 one from: https://huggingface.co/Comfy-Org/stable-diffusion-v1-5-archive/blob/main/v1-5-pruned-emaonly-fp16.safetensors
+ 
+ 
+ RECOMMENDED WAY TO UPDATE:
+-To update the ComfyUI code: update\update_comfyui.bat
++To update OpenNodes UI: update\update_opennodesui.bat
+ 
+ 
+ 
+-To update ComfyUI with the python dependencies, note that you should ONLY run this if you have issues with python dependencies.
+-update\update_comfyui_and_python_dependencies.bat
++To update OpenNodes UI with the python dependencies, note that you should ONLY run this if you have issues with python dependencies.
++update\update_opennodesui_and_python_dependencies.bat
+ 
+ 
+-TO SHARE MODELS BETWEEN COMFYUI AND ANOTHER UI:
+-In the ComfyUI directory you will find a file: extra_model_paths.yaml.example
++TO SHARE MODELS BETWEEN OPENNODES UI AND ANOTHER UI:
++In the OpenNodesUI directory you will find a file: extra_model_paths.yaml.example
+ Rename this file to: extra_model_paths.yaml and edit it with your favorite text editor.
+diff --git a/.ci/windows_nvidia_base_files/advanced/run_cpu.bat b/.ci/windows_nvidia_base_files/advanced/run_cpu.bat
+index f060f93418c2cb8883129c855c0bd01611a1d70e..fe77b5930d389bbba6c9cf0035a570b0140a9b63 100755
+--- a/.ci/windows_nvidia_base_files/advanced/run_cpu.bat
++++ b/.ci/windows_nvidia_base_files/advanced/run_cpu.bat
+@@ -1,2 +1,2 @@
+-..\python_embeded\python.exe -s ..\ComfyUI\main.py --cpu --windows-standalone-build
++..\python_embeded\python.exe -s ..\OpenNodesUI\main.py --cpu --windows-standalone-build --enable-manager
+ pause
+diff --git a/.ci/windows_nvidia_base_files/advanced/run_nvidia_gpu_fast_fp16_accumulation.bat b/.ci/windows_nvidia_base_files/advanced/run_nvidia_gpu_fast_fp16_accumulation.bat
+index 3d2e787df0d2e4ea72c4c20eb26d3087588f9a3b..6905d690fdb66cb680210e1a65b3480d9a806061 100644
+--- a/.ci/windows_nvidia_base_files/advanced/run_nvidia_gpu_fast_fp16_accumulation.bat
++++ b/.ci/windows_nvidia_base_files/advanced/run_nvidia_gpu_fast_fp16_accumulation.bat
+@@ -1,3 +1,3 @@
+-..\python_embeded\python.exe -s ..\ComfyUI\main.py --windows-standalone-build --fast fp16_accumulation
+-echo If you see this and ComfyUI did not start try updating your Nvidia Drivers to the latest. If you get a c10.dll error you need to install vc redist that you can find: https://aka.ms/vc14/vc_redist.x64.exe
++..\python_embeded\python.exe -s ..\OpenNodesUI\main.py --windows-standalone-build --enable-manager --fast fp16_accumulation
++echo If you see this and OpenNodes UI did not start try updating your Nvidia Drivers to the latest. If you get a c10.dll error you need to install vc redist that you can find: https://aka.ms/vc14/vc_redist.x64.exe
+ pause
+diff --git a/.ci/windows_nvidia_base_files/run_nvidia_gpu.bat b/.ci/windows_nvidia_base_files/run_nvidia_gpu.bat
+index 6487ac7ceabdbb3eeb549451e63dfdaa85b54087..cd1f3d01a8afe03ca4e49d1b9586d706d4fa34a1 100755
+--- a/.ci/windows_nvidia_base_files/run_nvidia_gpu.bat
++++ b/.ci/windows_nvidia_base_files/run_nvidia_gpu.bat
+@@ -1,3 +1,3 @@
+-.\python_embeded\python.exe -s ComfyUI\main.py --windows-standalone-build
+-echo If you see this and ComfyUI did not start try updating your Nvidia Drivers to the latest. If you get a c10.dll error you need to install vc redist that you can find: https://aka.ms/vc14/vc_redist.x64.exe
++.\python_embeded\python.exe -s OpenNodesUI\main.py --windows-standalone-build --enable-manager
++echo If you see this and OpenNodes UI did not start try updating your Nvidia Drivers to the latest. If you get a c10.dll error you need to install vc redist that you can find: https://aka.ms/vc14/vc_redist.x64.exe
+ pause

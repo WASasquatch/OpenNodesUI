@@ -1,0 +1,32 @@
+{
+  "app/governance.py::Custom node pack '' is not loaded: it carries compiled Python files the policy cannot check (). Delete them and restart ComfyUI.": "rename",
+  "comfy_api/latest/_io.py::Custom node Developers and Agents: This attribute is core-internal use only and will be removed in a near-future ComfyUI release. DO NOT USE": "keep",
+  "comfy_extras/nodes_audio.py::ComfyUI": {
+    "replace": "OpenNodes"
+  },
+  "comfy_extras/nodes_images.py::ComfyUI": {
+    "replace": "OpenNodes"
+  },
+  "comfy_extras/nodes_mask.py::ComfyUI": {
+    "replace": "OpenNodes"
+  },
+  "comfy_extras/nodes_text.py::ComfyUI": {
+    "replace": "OpenNodes"
+  },
+  "comfy_extras/nodes_video.py::ComfyUI": {
+    "replace": "OpenNodes"
+  },
+  "main.py::Another ComfyUI is already using this database: ''.": "rename",
+  "main.py::Close any program that has it open, such as another ComfyUI or a database viewer, and start again.": "rename",
+  "main.py::Close the other ComfyUI and start this one again.": "rename",
+  "main.py::ComfyUI version: {}": "keep",
+  "main.py::Dynamic vram disabled with argument. If you have any issues with dynamic vram enabled please give us a detailed reports as this argument will be removed soon. If you use gguf we recommend keeping dynamic vram enabled and using native ComfyUI model formats instead. ComfyUI native formats like fp8, int8 and w4a8 will be faster even if they are larger than your memory.": "keep",
+  "main.py::If the database is damaged, move that file aside and start again: ComfyUI creates a new database and rebuilds the asset catalog by rescanning your files. Run with --verbose DEBUG for the full error.": "rename",
+  "main.py::Move that file aside, or delete it, and start again: ComfyUI creates a new database and rebuilds the asset catalog by rescanning your files.": "rename",
+  "main.py::Or start ComfyUI without the assets system: --disable-assets": "rename",
+  "main.py::The asset database '' was last used by a newer version of ComfyUI ().": "rename",
+  "main.py::Update ComfyUI, or move that file aside and start again to create a new database.": "rename",
+  "nodes.py::ComfyUI": {
+    "replace": "OpenNodes"
+  }
+}

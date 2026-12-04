@@ -1,0 +1,113 @@
+{
+  "upstream": "upstream/master",
+  "delete": [
+    "comfy_api_nodes",
+    "app/deploy_to_cloud.py",
+    "app/comfy_api_env.py",
+    "app/agent_host.py",
+    "app/product_tips.py",
+    "agent_requirements.txt",
+    "tests-unit/comfy_api_nodes_test",
+    "tests-unit/deploy_to_cloud_test",
+    "tests-unit/app_test/agent_host_test.py",
+    "tests-unit/app_test/product_tips_test.py",
+    "tests-unit/agent_requirements_test.py",
+    ".github",
+    ".ci/windows_nvidia_base_files/advanced/run_nvidia_gpu_disable_api_nodes.bat",
+    ".coderabbit.yaml",
+    "CODEOWNERS"
+  ],
+  "requirements": {
+    "manager_requirements.txt": {
+      "comfyui_manager": "comfyui-open-manager==0.9.4"
+    },
+    "requirements.txt": {
+      "comfyui-frontend-package": null,
+      "comfyui-workflow-templates": {
+        "for": "comfyui-workflow-templates==0.11.125",
+        "lines": [
+          "comfyui-workflow-templates-core==0.3.415",
+          "comfyui-workflow-templates-json==0.1.150",
+          "comfyui-workflow-templates-media-assets-01==0.1.48",
+          "comfyui-workflow-templates-media-assets-02==0.1.36",
+          "comfyui-workflow-templates-media-assets-03==0.1.8",
+          "comfyui-workflow-templates-media-image==0.3.160",
+          "comfyui-workflow-templates-media-other==0.3.229",
+          "comfyui-workflow-templates-media-video==0.3.101"
+        ],
+        "skip": [
+          "comfyui-workflow-templates-media-api"
+        ]
+      }
+    }
+  },
+  "pieces": [
+    "01-partner-nodes.patch",
+    "02-cloud-deploy.patch",
+    "03-agent-host.patch",
+    "04-product-tips.patch",
+    "05-paid-inputs.patch",
+    "06-signin-flags.patch",
+    "07-tests.patch",
+    "08-frontend.patch",
+    "09-portable.patch",
+    "10-names.patch",
+    "11-ignore.patch",
+    "12-compat.patch"
+  ],
+  "engine": [
+    "comfy",
+    "comfy_extras",
+    "comfy_execution",
+    "comfy_api",
+    "comfy_config",
+    "utils",
+    "blueprints",
+    "execution.py",
+    "folder_paths.py",
+    "node_helpers.py",
+    "latent_preview.py",
+    "cuda_malloc.py",
+    "protocol.py"
+  ],
+  "engine_removals": [
+    "comfy/cli_args.py",
+    "comfy_api/latest/_io.py",
+    "comfy_api/feature_flags.py",
+    "execution.py"
+  ],
+  "pins": [
+    "comfy-aimdo",
+    "comfy-kitchen"
+  ],
+  "forbidden": [
+    "comfy_api_nodes",
+    "deploy_to_cloud",
+    "comfy_api_env",
+    "agent_host",
+    "product_tips",
+    "auth_token_comfy_org",
+    "api_key_comfy_org",
+    "COMFY_USAGE_SOURCE",
+    "is_api_node",
+    "PriceBadge",
+    "disable_partner_nodes",
+    "disable_api_nodes",
+    "comfy_api_base",
+    "enable_agent",
+    "disable_product_tips",
+    "disable-partner-nodes",
+    "disable-api-nodes",
+    "comfy-api-base",
+    "enable-agent",
+    "disable-product-tips",
+    "show_signin_button",
+    "local_web_sso",
+    "comfyui_frontend_package",
+    "front_end_version",
+    "front-end-version",
+    "FrontEndProvider",
+    "init_frontend_unsafe"
+  ],
+  "hosted": "https?://[A-Za-z0-9./_-]*(comfy\\.org|comfy\\.icu|sentry\\.io|mixpanel|posthog|segment\\.io|amplitude|datadoghq|customer\\.io)"
+}

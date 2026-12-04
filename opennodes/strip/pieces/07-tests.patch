@@ -1,0 +1,317 @@
+diff --git a/tests-unit/app_test/test_assets_default_on_processes.py b/tests-unit/app_test/test_assets_default_on_processes.py
+index 0a7e25c40..0ed7fd9e1 100644
+--- a/tests-unit/app_test/test_assets_default_on_processes.py
++++ b/tests-unit/app_test/test_assets_default_on_processes.py
+@@ -25,7 +25,6 @@ def _comfy_args(base: Path, *flags: str) -> list[str]:
+         str(REPO_ROOT / "main.py"),
+         "--cpu",
+         "--disable-all-custom-nodes",
+-        "--disable-partner-nodes",
+         f"--base-directory={base}",
+         f"--front-end-root={base}",
+         f"--database-url=sqlite:///{_db(base)}",
+diff --git a/tests-unit/app_test/test_db_lock_processes.py b/tests-unit/app_test/test_db_lock_processes.py
+index 06deb1d8e..37b5979c0 100644
+--- a/tests-unit/app_test/test_db_lock_processes.py
++++ b/tests-unit/app_test/test_db_lock_processes.py
+@@ -29,7 +29,6 @@ def _comfy_args(base: Path, *flags: str) -> list[str]:
+         "main.py",
+         "--cpu",
+         "--disable-all-custom-nodes",
+-        "--disable-partner-nodes",
+         f"--base-directory={base}",
+         f"--front-end-root={base}",
+         f"--database-url=sqlite:///{base / 'comfyui.db'}",
+diff --git a/tests-unit/assets_test/test_event_log_sites.py b/tests-unit/assets_test/test_event_log_sites.py
+index 33f722962..300395cf4 100644
+--- a/tests-unit/assets_test/test_event_log_sites.py
++++ b/tests-unit/assets_test/test_event_log_sites.py
+@@ -28,7 +28,6 @@ def run_quick_startup(tmp_path: Path, *flags: str) -> str:
+             "--cpu",
+             "--quick-test-for-ci",
+             "--disable-all-custom-nodes",
+-            "--disable-api-nodes",
+             f"--base-directory={tmp_path}",
+             f"--front-end-root={tmp_path}",
+             f"--database-url=sqlite:///{tmp_path / 'assets.sqlite3'}",
+diff --git a/tests-unit/assets_test/test_startup_without_asset_dependencies.py b/tests-unit/assets_test/test_startup_without_asset_dependencies.py
+index 892ba28f9..b8eab9033 100644
+--- a/tests-unit/assets_test/test_startup_without_asset_dependencies.py
++++ b/tests-unit/assets_test/test_startup_without_asset_dependencies.py
+@@ -28,7 +28,6 @@ def run_quick_startup(tmp_path: Path, *flags: str) -> subprocess.CompletedProces
+             "--cpu",
+             "--quick-test-for-ci",
+             "--disable-all-custom-nodes",
+-            "--disable-api-nodes",
+             f"--base-directory={tmp_path}",
+             f"--front-end-root={tmp_path}",
+             f"--database-url=sqlite:///{tmp_path / 'assets.sqlite3'}",
+diff --git a/tests-unit/comfy_api_test/io_dynamic_group_test.py b/tests-unit/comfy_api_test/io_dynamic_group_test.py
+index 6a57d9577..9eb14b923 100644
+--- a/tests-unit/comfy_api_test/io_dynamic_group_test.py
++++ b/tests-unit/comfy_api_test/io_dynamic_group_test.py
+@@ -115,26 +115,6 @@ def test_group_namespace_is_scoped_to_its_combo_option():
+     }
+ 
+ 
+-@pytest.mark.parametrize("nested", [False, True])
+-def test_price_badge_resolves_indexed_group_fields(nested):
+-    group = _DynamicGroup.Input("rows", template=[io.Float.Input("weight"), io.String.Input("name")], max=2)
+-    inputs = [group, io.Float.Input("fixed")]
+-    prefix = "rows"
+-    if nested:
+-        inputs = [io.DynamicCombo.Input("mode", options=[io.DynamicCombo.Option("on", inputs)])]
+-        prefix = "mode.rows"
+-    outer = "mode." if nested else ""
+-    badge = io.PriceBadgeDepends(widgets=[f"{prefix}.0.weight", f"{prefix}.1.name", outer + "fixed"])
+-    assert badge.as_dict(inputs)["widgets"] == [
+-        {"name": f"{prefix}.0.weight", "type": "FLOAT"},
+-        {"name": f"{prefix}.1.name", "type": "STRING"},
+-        {"name": outer + "fixed", "type": "FLOAT"},
+-    ]
+-    for invalid in (f"{prefix}.weight", f"{prefix}.2.weight"):
+-        with pytest.raises(ValueError, match="unknown widget"):
+-            io.PriceBadgeDepends(widgets=[invalid]).as_dict(inputs)
+-
+-
+ @pytest.mark.parametrize("minimum", [0, 1, 2])
+ @pytest.mark.parametrize("optional_group", [False, True])
+ def test_every_submitted_row_keeps_template_requirements(minimum, optional_group):
+diff --git a/tests-unit/feature_flags_test.py b/tests-unit/feature_flags_test.py
+index 095a6c8c1..9a5c98ba0 100644
+--- a/tests-unit/feature_flags_test.py
++++ b/tests-unit/feature_flags_test.py
+@@ -12,11 +12,6 @@ from comfy_api.feature_flags import (
+     _parse_cli_feature_flags,
+     _server_feature_flags,
+ )
+-from app.comfy_api_env import (
+-    environment_overrides_for_base,
+-    get_environment_overrides,
+-    normalize_comfy_api_base,
+-)
+ 
+ 
+ class TestFeatureFlags:
+@@ -119,29 +114,10 @@ class TestFeatureFlags:
+ class TestCoerceFlagValue:
+     """Test suite for _coerce_flag_value."""
+ 
+-    def test_registered_bool_true(self):
+-        assert _coerce_flag_value("show_signin_button", "true") is True
+-        assert _coerce_flag_value("show_signin_button", "True") is True
+-
+-    def test_registered_bool_false(self):
+-        assert _coerce_flag_value("show_signin_button", "false") is False
+-        assert _coerce_flag_value("show_signin_button", "FALSE") is False
+-
+     def test_unregistered_key_stays_string(self):
+         assert _coerce_flag_value("unknown_flag", "true") == "true"
+         assert _coerce_flag_value("unknown_flag", "42") == "42"
+ 
+-    def test_bool_typo_raises(self):
+-        """Strict bool: typos like 'ture' or 'yes' must raise so the flag can be dropped."""
+-        with pytest.raises(ValueError):
+-            _coerce_flag_value("show_signin_button", "ture")
+-        with pytest.raises(ValueError):
+-            _coerce_flag_value("show_signin_button", "yes")
+-        with pytest.raises(ValueError):
+-            _coerce_flag_value("show_signin_button", "1")
+-        with pytest.raises(ValueError):
+-            _coerce_flag_value("show_signin_button", "")
+-
+     def test_failed_int_coercion_raises(self, monkeypatch):
+         """Malformed values for typed flags must raise; caller decides what to do."""
+         monkeypatch.setitem(
+@@ -156,48 +132,15 @@ class TestCoerceFlagValue:
+ class TestParseCliFeatureFlags:
+     """Test suite for _parse_cli_feature_flags."""
+ 
+-    def test_single_flag(self, monkeypatch):
+-        monkeypatch.setattr("comfy_api.feature_flags.args", type("Args", (), {"feature_flag": ["show_signin_button=true"]})())
+-        result = _parse_cli_feature_flags()
+-        assert result == {"show_signin_button": True}
+-
+-    @pytest.mark.parametrize("key", ["partner_node_token", "local_web_sso", "local_mcp_connect"])
+-    def test_frontend_strict_bool_flags_parse_to_bool(self, monkeypatch, key):
+-        monkeypatch.setattr("comfy_api.feature_flags.args", type("Args", (), {"feature_flag": [f"{key}=true"]})())
+-        assert _parse_cli_feature_flags()[key] is True
+-
+-    def test_missing_equals_defaults_to_true(self, monkeypatch):
+-        """Bare flag without '=' is treated as the string 'true' (and coerced if registered)."""
+-        monkeypatch.setattr("comfy_api.feature_flags.args", type("Args", (), {"feature_flag": ["show_signin_button", "valid=1"]})())
+-        result = _parse_cli_feature_flags()
+-        assert result == {"show_signin_button": True, "valid": "1"}
+-
+     def test_empty_key_skipped(self, monkeypatch):
+         monkeypatch.setattr("comfy_api.feature_flags.args", type("Args", (), {"feature_flag": ["=value", "valid=1"]})())
+         result = _parse_cli_feature_flags()
+         assert result == {"valid": "1"}
+ 
+-    def test_invalid_bool_value_dropped(self, monkeypatch, caplog):
+-        """A typo'd bool value must be dropped entirely, not silently set to False
+-        and not stored as a raw string. A warning must be logged."""
+-        monkeypatch.setattr(
+-            "comfy_api.feature_flags.args",
+-            type("Args", (), {"feature_flag": ["show_signin_button=ture", "valid=1"]})(),
+-        )
+-        with caplog.at_level("WARNING"):
+-            result = _parse_cli_feature_flags()
+-        assert result == {"valid": "1"}
+-        assert "show_signin_button" not in result
+-        assert any("show_signin_button" in r.message and "drop" in r.message.lower() for r in caplog.records)
+-
+ 
+ class TestCliFeatureFlagRegistry:
+     """Test suite for the CLI feature flag registry."""
+ 
+-    @pytest.mark.parametrize("key", ["partner_node_token", "local_web_sso"])
+-    def test_local_sso_flags_are_on_by_default(self, key):
+-        assert CLI_FEATURE_FLAG_REGISTRY[key]["default"] is True
+-
+     def test_local_mcp_connect_is_off_by_default(self):
+         assert CLI_FEATURE_FLAG_REGISTRY["local_mcp_connect"]["default"] is False
+ 
+@@ -207,11 +150,6 @@ class TestCliFeatureFlagRegistry:
+         for key, info in CLI_FEATURE_FLAG_REGISTRY.items():
+             assert features[key] == info["default"], key
+ 
+-    @pytest.mark.parametrize("key", ["partner_node_token", "local_web_sso"])
+-    def test_cli_flag_turns_a_default_on_flag_off(self, monkeypatch, key):
+-        monkeypatch.setattr("comfy_api.feature_flags.args", type("Args", (), {"feature_flag": [f"{key}=false"]})())
+-        assert _server_feature_flags()[key] is False
+-
+     def test_cli_flags_cannot_override_core_flags(self, monkeypatch):
+         monkeypatch.setattr("comfy_api.feature_flags.args", type("Args", (), {"feature_flag": ["node_replacements=false"]})())
+         assert _server_feature_flags()["node_replacements"] is True
+@@ -234,65 +172,3 @@ class TestCliFeatureFlagRegistry:
+             assert "type" in info, f"{key} missing 'type'"
+             assert "default" in info, f"{key} missing 'default'"
+             assert "description" in info, f"{key} missing 'description'"
+-
+-
+-class TestComfyApiEnv:
+-    """--comfy-api-base staging-tier detection + testenv main-host -> -registry rewrite."""
+-
+-    @pytest.mark.parametrize(
+-        "url, expected",
+-        [
+-            # testenv friendly main host -> comfy-api -registry sibling (slash trimmed)
+-            ("https://pr-4398.testenvs.comfy.org", "https://pr-4398-registry.testenvs.comfy.org"),
+-            ("https://pr-4398.testenvs.comfy.org/", "https://pr-4398-registry.testenvs.comfy.org"),
+-            ("https://pr-4398-registry.testenvs.comfy.org", "https://pr-4398-registry.testenvs.comfy.org"),
+-            # staging + everything else -> unchanged (no -registry split)
+-            ("https://stagingapi.comfy.org", "https://stagingapi.comfy.org"),
+-            ("https://api.comfy.org", "https://api.comfy.org"),
+-            ("https://pr-1.testenvs.comfy.org.evil.com", "https://pr-1.testenvs.comfy.org.evil.com"),
+-            ("", ""),
+-        ],
+-    )
+-    def test_normalize_comfy_api_base(self, url, expected):
+-        assert normalize_comfy_api_base(url) == expected
+-
+-    def test_config_for_staging_tier_else_none(self):
+-        # ephemeral testenv: friendly main host -> -registry, staging platform, dev Firebase env
+-        eph = environment_overrides_for_base("https://pr-1234.testenvs.comfy.org/")
+-        assert eph["comfy_api_base_url"] == "https://pr-1234-registry.testenvs.comfy.org"
+-        assert eph["comfy_platform_base_url"] == "https://stagingplatform.comfy.org"
+-        assert eph["firebase_env"] == "dev"
+-        # staging api host: emitted as-is
+-        stg = environment_overrides_for_base("https://stagingapi.comfy.org")
+-        assert stg["comfy_api_base_url"] == "https://stagingapi.comfy.org"
+-        assert stg["comfy_platform_base_url"] == "https://stagingplatform.comfy.org"
+-        assert stg["firebase_env"] == "dev"
+-        # prod / unknown: nothing
+-        assert environment_overrides_for_base("https://api.comfy.org") is None
+-
+-    def test_environment_overrides_only_for_staging_tier(self, monkeypatch):
+-        def set_base(url):
+-            monkeypatch.setattr(
+-                "app.comfy_api_env.args",
+-                type("Args", (), {"comfy_api_base": url})(),
+-            )
+-
+-        # The overrides merged into the HTTP /features response are present for staging-tier bases...
+-        set_base("https://stagingapi.comfy.org")
+-        assert "comfy_api_base_url" in get_environment_overrides()
+-        set_base("https://pr-7.testenvs.comfy.org")
+-        assert "comfy_api_base_url" in get_environment_overrides()
+-        # ...but never for prod.
+-        set_base("https://api.comfy.org")
+-        assert get_environment_overrides() is None
+-
+-    def test_server_features_never_carry_env_overrides(self, monkeypatch):
+-        """The WebSocket capability handshake must stay free of routing keys."""
+-        monkeypatch.setattr(
+-            "app.comfy_api_env.args",
+-            type("Args", (), {"comfy_api_base": "https://pr-7.testenvs.comfy.org"})(),
+-        )
+-        features = get_server_features()
+-        assert "comfy_api_base_url" not in features
+-        assert "comfy_platform_base_url" not in features
+-        assert "firebase_env" not in features
+diff --git a/tests-unit/governance_test/test_pack_gate.py b/tests-unit/governance_test/test_pack_gate.py
+index 9ab7a9af6..1350d3186 100644
+--- a/tests-unit/governance_test/test_pack_gate.py
++++ b/tests-unit/governance_test/test_pack_gate.py
+@@ -399,7 +399,7 @@ def test_real_main_rejects_unknown_pack_without_manager(tmp_path: Path) -> None:
+         "import runpy, sys\n"
+         "from app import governance\n"
+         "governance.initialize = lambda: governance.set_custom_node_policy('allowlist', frozenset(), {})\n"
+-        f"sys.argv = [{str(MAIN_PATH)!r}, '--base-directory', {str(tmp_path)!r}, '--cpu', '--disable-api-nodes', '--disable-assets', '--quick-test-for-ci']\n"
++        f"sys.argv = [{str(MAIN_PATH)!r}, '--base-directory', {str(tmp_path)!r}, '--cpu', '--disable-assets', '--quick-test-for-ci']\n"
+         f"runpy.run_path({str(MAIN_PATH)!r}, run_name='__main__')\n"
+     )
+ 
+diff --git a/tests-unit/server_test/test_offline_flag.py b/tests-unit/server_test/test_offline_flag.py
+index b7b875157..e28b79266 100644
+--- a/tests-unit/server_test/test_offline_flag.py
++++ b/tests-unit/server_test/test_offline_flag.py
+@@ -1,7 +1,5 @@
+-"""Tests for --offline, --disable-partner-nodes and the deprecated --disable-api-nodes"""
++"""Tests for --offline"""
+ 
+-import subprocess
+-import sys
+ from unittest.mock import MagicMock
+ 
+ import pytest
+@@ -16,26 +14,6 @@ async def pong(request):
+     return web.Response(text="pong")
+ 
+ 
+-def parse_args(*argv):
+-    code = (
+-        "import comfy.options; comfy.options.enable_args_parsing(); from comfy.cli_args import args; "
+-        "print(args.offline, args.disable_partner_nodes, args.disable_api_nodes)"
+-    )
+-    out = subprocess.run([sys.executable, "-c", code, *argv], capture_output=True, text=True, check=True)
+-    return out.stdout.split()[-3:]
+-
+-
+-@pytest.mark.parametrize("argv,expected", [
+-    ([], ["False", "False", "False"]),
+-    (["--disable-partner-nodes"], ["False", "True", "False"]),
+-    (["--offline"], ["True", "True", "False"]),
+-    (["--disable-api-nodes"], ["True", "True", "True"]),
+-    (["--disable-partner-nodes", "--offline"], ["True", "True", "False"]),
+-])
+-def test_arg_parsing(argv, expected):
+-    assert parse_args(*argv) == expected
+-
+-
+ @pytest.mark.asyncio
+ @pytest.mark.parametrize("offline,expect_csp", [
+     (False, False),
+diff --git a/tests/execution/test_disabled_nodes.py b/tests/execution/test_disabled_nodes.py
+index f1b308b78..7139704d3 100644
+--- a/tests/execution/test_disabled_nodes.py
++++ b/tests/execution/test_disabled_nodes.py
+@@ -79,7 +79,6 @@ def _running_server(tmp_path: Path, disabled_node: str, testing_nodes: bool = Fa
+         "--cpu",
+         "--disable-assets",
+         "--cache-none",
+-        "--disable-api-nodes",
+         "--output-directory",
+         str(tmp_path / "output"),
+         "--temp-directory",

@@ -1,0 +1,80 @@
+name: "Release Windows Portables"
+
+on:
+  workflow_dispatch:
+    inputs:
+      git_tag:
+        description: "Git tag"
+        required: true
+        type: string
+      targets:
+        description: "Targets, comma separated: nvidia, nvidia_cu126, nvidia_arm64, amd, intel"
+        required: true
+        type: string
+        default: "nvidia,nvidia_cu126,nvidia_arm64,amd,intel"
+      drop_template_media:
+        description: "Leave the template media packages out, to stay under the 2 GiB release file limit"
+        required: true
+        type: boolean
+        default: true
+      test_release:
+        description: "Start each build once on the CPU and run the updater"
+        required: true
+        type: boolean
+        default: true
+
+jobs:
+  targets:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - id: list
+        env:
+          TARGETS: ${{ inputs.targets }}
+        run: |
+          echo "list=$(python3 -c 'import json, os; print(json.dumps([one.strip() for one in os.environ["TARGETS"].split(",") if one.strip()]))')" >> "$GITHUB_OUTPUT"
+
+  portable:
+    needs: targets
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.targets.outputs.list) }}
+    runs-on: ${{ matrix.target == 'nvidia_arm64' && 'windows-11-arm' || 'windows-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.git_tag }}
+          fetch-depth: 150
+          persist-credentials: false
+          path: OpenNodesUI
+
+      - uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\pip\Cache
+          key: pip-${{ matrix.target }}-${{ hashFiles('OpenNodesUI/requirements.txt', 'OpenNodesUI/manager_requirements.txt') }}
+          restore-keys: pip-${{ matrix.target }}-
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $options = @{
+            Source = "OpenNodesUI"
+            Out = "build"
+            Target = "${{ matrix.target }}".Trim()
+            DropTemplateMedia = [bool]::Parse("${{ inputs.drop_template_media }}")
+            Test = [bool]::Parse("${{ inputs.test_release }}")
+            Archive = $true
+          }
+          ./OpenNodesUI/opennodes/portable/build.ps1 @options
+
+      - name: Upload to the draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/OpenNodesUI_windows_portable_${{ matrix.target }}.7z
+          tag_name: ${{ inputs.git_tag }}
+          draft: true
+          overwrite_files: true

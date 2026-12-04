@@ -1,0 +1,23 @@
+diff --git a/default_workflow.json b/default_workflow.json
+index f8e5c9ded94c1da203166ffec792ed8256dc94d3..5593de07dfe4380b9a3a339a75688c541f5ff618 100644
+--- a/default_workflow.json
++++ b/default_workflow.json
+@@ -30,7 +30,7 @@
+         "secondTabOffset": 80,
+         "secondTabWidth": 65
+       },
+-      "widgets_values": ["ComfyUI"]
++      "widgets_values": ["OpenNodes"]
+     },
+     {
+       "id": 62,
+diff --git a/extra_model_paths.yaml.example b/extra_model_paths.yaml.example
+index 755b8d124c331f95f39a0733707592465561d34e..d219e0220fe66d96d13de4bcccb98fc5f5a0cdc2 100644
+--- a/extra_model_paths.yaml.example
++++ b/extra_model_paths.yaml.example
+@@ -1,4 +1,4 @@
+-#Rename this to extra_model_paths.yaml and ComfyUI will load it
++#Rename this to extra_model_paths.yaml and OpenNodes UI will load it
+ 
+ #config for comfyui
+ #your base path should be either an existing comfy install or a central folder where you store all of your models, loras, etc.

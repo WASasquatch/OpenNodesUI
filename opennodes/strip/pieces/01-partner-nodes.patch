@@ -1,0 +1,145 @@
+diff --git a/comfy/cli_args.py b/comfy/cli_args.py
+index 9e58a5eb6..e30b1c39a 100644
+--- a/comfy/cli_args.py
++++ b/comfy/cli_args.py
+@@ -218,9 +218,7 @@ parser.add_argument("--disable-metadata", action="store_true", help="Disable sav
+ parser.add_argument("--disable-all-custom-nodes", action="store_true", help="Disable loading all custom nodes.")
+ parser.add_argument("--whitelist-custom-nodes", type=str, nargs='+', default=[], help="Specify custom node folders to load even when --disable-all-custom-nodes is enabled.")
+ parser.add_argument("--disabled-nodes-config", type=str, default=None, metavar="PATH", help="Path to a YAML file listing node IDs to disable.")
+-parser.add_argument("--disable-partner-nodes", action="store_true", help="Disable loading partner nodes (the paid API nodes). The frontend keeps its internet access.")
+-parser.add_argument("--offline", action="store_true", help="Prevent the frontend from communicating with the internet by setting a restrictive Content-Security-Policy header. Also disables partner nodes.")
+-parser.add_argument("--disable-api-nodes", action="store_true", help="Deprecated alias for --offline. Use --offline, or --disable-partner-nodes to only disable partner nodes.")
++parser.add_argument("--offline", action="store_true", help="Prevent the frontend from communicating with the internet by setting a restrictive Content-Security-Policy header.")
+ 
+ parser.add_argument("--multi-user", action="store_true", help="Enables per-user storage.")
+ 
+@@ -267,13 +265,6 @@ parser.add_argument("--models-directory", type=is_valid_directory, default=None,
+ 
+ parser.add_argument("--enable-compress-response-body", action="store_true", help="Enable compressing response body.")
+ 
+-parser.add_argument(
+-    "--comfy-api-base",
+-    type=str,
+-    default="https://api.comfy.org",
+-    help="Set the base URL for the ComfyUI API.  (default: https://api.comfy.org)",
+-)
+-
+ database_default_path = os.path.abspath(
+     os.path.join(os.path.dirname(__file__), "..", "user", "comfyui.db")
+ )
+@@ -299,12 +290,6 @@ if args.windows_standalone_build:
+     args.auto_launch = True
+     args.enable_assets = True
+ 
+-if args.disable_api_nodes:
+-    args.offline = True
+-
+-if args.offline:
+-    args.disable_partner_nodes = True
+-
+ # Assets are off unless --enable-assets is given; --disable-assets wins over it.
+ if not args.enable_assets:
+     args.disable_assets = True
+diff --git a/main.py b/main.py
+index 398ec79f0..dc2dfe4cd 100644
+--- a/main.py
++++ b/main.py
+@@ -59,9 +59,6 @@ if __name__ == "__main__":
+     if args.enable_asset_hashing and args.disable_assets:
+         logging.warning("--enable-asset-hashing is ignored because the assets system is off. Start ComfyUI with --enable-assets, and without --disable-assets, to use it.")
+ 
+-    if args.disable_api_nodes:
+-        logging.warning("--disable-api-nodes is deprecated and will be removed in a future version. It currently behaves like --offline. Use --offline to keep the frontend offline, or --disable-partner-nodes to only disable partner nodes.")
+-
+ faulthandler.enable(file=sys.stderr, all_threads=args.debug_hang)
+ if __name__ == "__main__" and args.debug_hang:
+     dumping_traceback = False
+@@ -613,7 +610,6 @@ def start_comfyui(asyncio_loop=None):
+     hook_breaker_ac10a0.save_functions()
+     asyncio_loop.run_until_complete(nodes.init_extra_nodes(
+         init_custom_nodes=(not args.disable_all_custom_nodes) or len(args.whitelist_custom_nodes) > 0,
+-        init_api_nodes=not args.disable_partner_nodes
+     ))
+     disabled_nodes = governance.load_disabled_nodes(args.disabled_nodes_config) if args.disabled_nodes_config else set()
+     governance.apply_disabled_nodes(disabled_nodes)
+diff --git a/nodes.py b/nodes.py
+index 33cf5aeda..077cf0af0 100644
+--- a/nodes.py
++++ b/nodes.py
+@@ -2580,17 +2580,6 @@ async def init_builtin_extra_nodes():
+     return import_failed
+ 
+ 
+-async def init_builtin_api_nodes():
+-    api_nodes_dir = os.path.join(os.path.dirname(os.path.realpath(__file__)), "comfy_api_nodes")
+-    api_nodes_files = sorted(glob.glob(os.path.join(api_nodes_dir, "nodes_*.py")))
+-
+-    import_failed = []
+-    for node_file in api_nodes_files:
+-        if not await load_custom_node(node_file, module_parent="comfy_api_nodes"):
+-            import_failed.append(os.path.basename(node_file))
+-
+-    return import_failed
+-
+ async def init_public_apis():
+     register_versions([
+         ComfyAPIWithVersion(
+@@ -2604,26 +2593,11 @@ async def init_extra_nodes(init_custom_nodes=True, init_api_nodes=True):
+ 
+     import_failed = await init_builtin_extra_nodes()
+ 
+-    import_failed_api = []
+-    if init_api_nodes:
+-        import_failed_api = await init_builtin_api_nodes()
+-
+     if init_custom_nodes:
+         await init_external_custom_nodes()
+     else:
+         logging.info("Skipping loading of custom nodes")
+ 
+-    if len(import_failed_api) > 0:
+-        logging.warning("WARNING: some comfy_api_nodes/ nodes did not import correctly. This may be because they are missing some dependencies.\n")
+-        for node in import_failed_api:
+-            logging.warning("IMPORT FAILED: {}".format(node))
+-        logging.warning("\nThis issue might be caused by new missing dependencies added the last time you updated ComfyUI.")
+-        if args.windows_standalone_build:
+-            logging.warning("Please run the update script: update/update_comfyui.bat")
+-        else:
+-            logging.warning("Please do a: pip install -r requirements.txt")
+-        logging.warning("")
+-
+     if len(import_failed) > 0:
+         logging.warning("WARNING: some comfy_extras/ nodes did not import correctly. This may be because they are missing some dependencies.\n")
+         for node in import_failed:
+diff --git a/script_examples/basic_api_example.py b/script_examples/basic_api_example.py
+index 7e20cc2c1..a9804d77f 100644
+--- a/script_examples/basic_api_example.py
++++ b/script_examples/basic_api_example.py
+@@ -98,13 +98,6 @@ prompt_text = """
+ def queue_prompt(prompt):
+     p = {"prompt": prompt}
+ 
+-    # If the workflow contains API nodes, you can add a Comfy API key to the `extra_data`` field of the payload.
+-    # p["extra_data"] = {
+-    #     "api_key_comfy_org": "comfyui-87d01e28d*******************************************************"  # replace with real key
+-    # }
+-    # See: https://docs.comfy.org/tutorials/api-nodes/overview
+-    # Generate a key here: https://platform.comfy.org/login
+-
+     data = json.dumps(p).encode('utf-8')
+     req =  request.Request("http://127.0.0.1:8188/prompt", data=data)
+     request.urlopen(req)
+diff --git a/server.py b/server.py
+index 3be020f55..da7a8ad6a 100644
+--- a/server.py
++++ b/server.py
+@@ -879,9 +879,6 @@ class PromptServer():
+             if getattr(obj_class, "DEV_ONLY", False):
+                 info['dev_only'] = True
+ 
+-            if hasattr(obj_class, 'API_NODE'):
+-                info['api_node'] = obj_class.API_NODE
+-
+             info['search_aliases'] = getattr(obj_class, 'SEARCH_ALIASES', [])
+ 
+             if hasattr(obj_class, 'ESSENTIALS_CATEGORY'):
