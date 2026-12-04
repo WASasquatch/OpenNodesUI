@@ -41,7 +41,7 @@ pwsh opennodes/portable/build.ps1 -Source <a clean checkout> -Out <folder> -Targ
 
 PyTorch is installed from the target's index alone, before the requirements. With PyPI in the same command, pip takes PyPI's CPU build whenever its version is newer than the index's newest. The build stops when the installed torch is not the target's build. `update_opennodesui_and_python_dependencies.bat` updates PyTorch from the same index.
 
-The source must be a clean checkout: the build copies the folder as it is, `.git` included, and the updater pulls `master` from that checkout's `origin`. The workflow `.github/workflows/opennodes-portable.yml` runs the same script on a tag for each target, `nvidia_arm64` on a Windows on Arm runner, and uploads the archives to a draft release.
+The source must be a clean checkout: the build copies the folder as it is, `.git` included, and the updater pulls `master` from that checkout's `origin`. The workflow `.github/workflows/opennodes-portable.yml` runs the same script for each target, `nvidia_arm64` on a Windows on Arm runner, and uploads the archives to a draft release. It starts by itself when an `onui-v*` tag is pushed, or by hand from Actions with any tag. Release tags carry the `onui-v` prefix because the clone also holds ComfyUI's own `v` tags.
 
 ## compat
 

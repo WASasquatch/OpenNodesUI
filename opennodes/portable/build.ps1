@@ -100,8 +100,10 @@ $pth = Join-Path $embedded "python3$minor._pth"
 Write-Crlf $pth (@("../OpenNodesUI") + (Get-Content $pth) + @("import site"))
 Invoke-Native $interpreter -Arguments @((Get-Cached "https://bootstrap.pypa.io/get-pip.py" "get-pip.py"), "--no-warn-script-location")
 
+Write-Host "packages setuptools, wheel"
+Invoke-Native $interpreter -Arguments @("-s", "-m", "pip", "install", "--no-warn-script-location", "setuptools", "wheel")
 Write-Host "packages $($spec.Torch -join ' ')"
-Invoke-Native $interpreter -Arguments (@("-s", "-m", "pip", "install", "--no-warn-script-location") + $spec.Torch)
+Invoke-Native $interpreter -Arguments (@("-s", "-m", "pip", "install", "--no-warn-script-location", "--no-build-isolation") + $spec.Torch)
 Write-Host "packages requirements.txt, manager_requirements.txt"
 Invoke-Native $interpreter -Arguments @("-s", "-m", "pip", "install", "--no-warn-script-location",
     "-r", (Join-Path $app "requirements.txt"), "-r", (Join-Path $app "manager_requirements.txt"), "pygit2")
@@ -149,7 +151,8 @@ Write-Crlf (Join-Path $update "update_opennodesui_and_python_dependencies.bat") 
     "echo If you just want to update normally, close this and run update_opennodesui.bat instead.",
     "echo -",
     "pause",
-    "..\python_embeded\python.exe -s -m pip install --upgrade $torchLine",
+    "..\python_embeded\python.exe -s -m pip install --upgrade setuptools wheel",
+    "..\python_embeded\python.exe -s -m pip install --upgrade --no-build-isolation $torchLine",
     "..\python_embeded\python.exe -s -m pip install $requirements pygit2",
     "pause"
 )
