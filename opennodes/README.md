@@ -84,15 +84,15 @@ python opennodes/strip/check.py
 
 ### Syncing with ComfyUI
 
-`.github/workflows/opennodes-sync.yml` runs every Monday at 06:00 UTC, three hours after the frontend repository's own sync, and on demand with an upstream ref. It runs `strip/sync.sh commit`:
+`.github/workflows/opennodes-sync.yml` runs daily at 05:17 UTC, three hours after the frontend repository's own sync, and on demand with an upstream ref. A scheduled run stops at once when `opennodes/strip/upstream.txt` already names ComfyUI's newest `master` and the frontend's `main` has nothing newer than this `master`; otherwise it syncs to upstream's newest commit, so a missed or failed day is caught up by the next. It runs `strip/sync.sh commit`:
 
 1. A worktree of upstream's commit gets this repository's `opennodes/` folder.
 2. The frontend repository's `main`, named by the repository variable `OPENNODES_FRONTEND_REPO`, is built and copied into `opennodes/web` without source maps.
 3. When upstream moved its `comfyui-workflow-templates` pin, `template_pins.py` writes the new split.
 4. `apply.py`, the requirements, `check.py`, the unit tests, the execution tests and a start on the CPU.
-5. The tree becomes one commit whose parents are `master` and upstream's commit, pushed to `master`. Clones and portable installs fast-forward, and upstream's history stays in this repository's.
+5. The tree becomes one commit on top of `master`, pushed to `master`, with upstream's commit recorded in `opennodes/strip/upstream.txt`. Clones and portable installs fast-forward.
 
-When a step fails, nothing is pushed and the workflow opens an issue with the log. A piece that stops applying is the usual cause: rewrite it, as below, and run the workflow again.
+When a step fails, nothing is pushed and the workflow opens an issue with the log, or comments on the one already open; the next sync that passes closes it. A piece that stops applying is the usual cause: rewrite it, as below, and run the workflow again.
 
 The same script makes the first commit of a new repository: on a clone that has this folder, `BRANCH=master bash opennodes/strip/sync.sh commit upstream/master` records the stripped tree as one commit on top of upstream's history, ready to push. `FRONTEND_DIR` names a frontend checkout to build from; without it the build already in `opennodes/web` is used.
 

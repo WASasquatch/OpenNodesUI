@@ -24,13 +24,13 @@
     "requirements.txt": {
       "comfyui-frontend-package": null,
       "comfyui-workflow-templates": {
-        "for": "comfyui-workflow-templates==0.11.125",
+        "for": "comfyui-workflow-templates==0.11.126",
         "lines": [
-          "comfyui-workflow-templates-core==0.3.415",
-          "comfyui-workflow-templates-json==0.1.150",
+          "comfyui-workflow-templates-core==0.3.416",
+          "comfyui-workflow-templates-json==0.1.151",
           "comfyui-workflow-templates-media-assets-01==0.1.48",
           "comfyui-workflow-templates-media-assets-02==0.1.36",
-          "comfyui-workflow-templates-media-assets-03==0.1.8",
+          "comfyui-workflow-templates-media-assets-03==0.1.9",
           "comfyui-workflow-templates-media-image==0.3.160",
           "comfyui-workflow-templates-media-other==0.3.229",
           "comfyui-workflow-templates-media-video==0.3.101"
