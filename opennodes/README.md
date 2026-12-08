@@ -87,7 +87,7 @@ python opennodes/strip/check.py
 `.github/workflows/opennodes-sync.yml` runs daily at 05:17 UTC, three hours after the frontend repository's own sync, and on demand with an upstream ref. A scheduled run stops at once when `opennodes/strip/upstream.txt` already names ComfyUI's newest `master` and the frontend's `main` has nothing newer than this `master`; otherwise it syncs to upstream's newest commit, so a missed or failed day is caught up by the next. It runs `strip/sync.sh commit`:
 
 1. A worktree of upstream's commit gets this repository's `opennodes/` folder.
-2. The frontend repository's `main`, named by the repository variable `OPENNODES_FRONTEND_REPO`, is built and copied into `opennodes/web` without source maps.
+2. The frontend repository's `main` (this repository's name plus `-frontend`, or the repository variable `OPENNODES_FRONTEND_REPO` when set) is built and copied into `opennodes/web` without source maps.
 3. When upstream moved its `comfyui-workflow-templates` pin, `template_pins.py` writes the new split.
 4. `apply.py`, the requirements, `check.py`, the unit tests, the execution tests and a start on the CPU.
 5. The tree becomes one commit on top of `master`, pushed to `master`, with upstream's commit recorded in `opennodes/strip/upstream.txt`. Clones and portable installs fast-forward.
