@@ -3287,7 +3287,7 @@ var WorkflowTemplateDetail_default = /* @__PURE__ */ defineComponent({
 		};
 	}
 });
-// ../../../../../../../../assets/images/default-template.png
+// ../../../../../assets/images/default-template.png
 var default_template_default = "" + new URL("images/default-template.png", import.meta.url).href;
 // src/platform/workflow/templates/components/thumbnails/BaseThumbnail.vue?vue&type=script&setup=true&lang.ts
 var _hoisted_1$282 = { class: "relative aspect-square w-full overflow-hidden rounded-t-lg select-none" };
@@ -72191,9 +72191,9 @@ var AssetGrid_default = /* @__PURE__ */ defineComponent({
 		};
 	}
 });
-// ../../../../../../../../assets/images/civitai.svg
+// ../../../../../assets/images/civitai.svg
 var civitai_default = "" + new URL("images/civitai.svg", import.meta.url).href;
-// ../../../../../../../../assets/images/hf-logo.svg
+// ../../../../../assets/images/hf-logo.svg
 var hf_logo_default = "" + new URL("images/hf-logo.svg", import.meta.url).href;
 // packages/design-system/src/components/tags-input/tagsInputContext.ts
 var tagsInputFocusKey = Symbol("tagsInputFocus");
