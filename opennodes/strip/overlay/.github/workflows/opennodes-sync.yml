@@ -60,10 +60,19 @@ jobs:
         if: steps.need.outputs.sync == 'yes'
         run: mv frontend-source "$RUNNER_TEMP/frontend"
 
+      - name: The frontend's pnpm
+        id: pnpm
+        if: steps.need.outputs.sync == 'yes'
+        run: |
+          version=$(jq -r '(.packageManager // "") | sub("^pnpm@"; "") | (split("+")[0] // "")' "$RUNNER_TEMP/frontend/package.json")
+          [ -n "$version" ] || { echo "no packageManager in the frontend's package.json"; exit 1; }
+          echo "pnpm $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - uses: pnpm/action-setup@v6
         if: steps.need.outputs.sync == 'yes'
         with:
-          package_json_file: ${{ runner.temp }}/frontend/package.json
+          version: ${{ steps.pnpm.outputs.version }}
 
       - uses: actions/setup-node@v7
         if: steps.need.outputs.sync == 'yes'

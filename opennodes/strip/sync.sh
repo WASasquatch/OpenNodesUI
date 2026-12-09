@@ -65,6 +65,8 @@ if [ -n "${INSTALL_REQUIREMENTS:-}" ]; then
   step requirements bash -c "cd '$TREE' && '$PY' -m pip install -q -r requirements.txt -r manager_requirements.txt -r tests-unit/requirements.txt"
 fi
 step check bash -c "cd '$TREE' && '$PY' opennodes/strip/check.py"
+git -C "$TREE" add -A
+NEW_TREE=$(git -C "$TREE" write-tree)
 step unit-tests bash -c "cd '$TREE' && '$PY' -m pytest tests-unit -q -p no:cacheprovider -p no:warnings"
 step fork-tests bash -c "cd '$TREE' && '$PY' -m pytest opennodes/tests -q -p no:cacheprovider -p no:warnings"
 step execution-tests bash -c "cd '$TREE' && '$PY' -m pytest tests/execution -q -p no:cacheprovider --skip-timing-checks --port 8195"
@@ -76,8 +78,6 @@ if [ "$MODE" = check ]; then
   exit 0
 fi
 
-git -C "$TREE" add -A
-NEW_TREE=$(git -C "$TREE" write-tree)
 BASE=$(git -C "$ROOT" rev-parse --verify -q "refs/heads/$BRANCH^{commit}" || true)
 if [ -z "${FRESH:-}" ] && [ -n "$BASE" ] && git -C "$ROOT" cat-file -e "$BASE:opennodes/strip/manifest.json" 2> /dev/null; then
   if [ "$(git -C "$ROOT" rev-parse "$BASE^{tree}")" = "$NEW_TREE" ]; then
