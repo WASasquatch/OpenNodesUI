@@ -6,7 +6,7 @@ comfyui-workflow-templates-media-assets-03==0.1.15
 comfyui-workflow-templates-media-image==0.3.160
 comfyui-workflow-templates-media-other==0.3.229
 comfyui-workflow-templates-media-video==0.3.101
-comfyui-embedded-docs==0.5.19
+comfyui-embedded-docs==0.5.20
 torch
 torchsde
 torchvision
@@ -28,7 +28,7 @@ SQLAlchemy>=2.0.0
 filelock
 av>=17.1.0
 comfy-aimdo==0.6.2
-comfy-kitchen==0.2.43
+comfy-kitchen==0.2.44
 requests
 simpleeval>=1.0.0
 blake3
